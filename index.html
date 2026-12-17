@@ -2,460 +2,14 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0f172a" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="عوف المخزن" />
-  <meta name="description" content="نظام عوف لمتابعة المخزن والأرصدة والمبيعات وتصوير ورق الجرد وتثبيته على الموبايل" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>عوف — متابعة المخزن</title>
-
-  <!-- خط Cairo لدعم اللغة العربية بشكل واضح وأنيق -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
-
-  <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-
-  <!-- Tesseract.js لقراءة النصوص والأرقام من صور ورق الجرد -->
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            cairo: ['Cairo', 'sans-serif'],
-          },
-          colors: {
-            auf: {
-              navy: '#0f172a',
-              teal: '#0d9488',
-              amber: '#f59e0b',
-            }
-          }
-        }
-      }
-    };
-  </script>
-
-  <style>
-    * {
-      box-sizing: border-box;
-    }
-    body {
-      font-family: 'Cairo', sans-serif;
-      background-color: #f1f5f9;
-      color: #0f172a;
-      overflow-x: hidden;
-      -webkit-tap-highlight-color: transparent;
-    }
-    .no-scrollbar::-webkit-scrollbar {
-      display: none;
-    }
-    .no-scrollbar {
-      -ms-overflow-style: none;
-      scrollbar-width: none;
-    }
-  </style>
-</head>
-<body class="min-h-screen pb-16">
-
-  <!-- حاوية الإشعارات العائمة (بديل آمن لـ alert) -->
-  <div id="toast-container" class="fixed top-4 left-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-md mx-auto"></div>
-
-  <!-- شريط علوي رئيسي -->
-  <header class="sticky top-0 z-30 bg-slate-900 text-white shadow-xl border-b border-slate-800">
-    <div class="max-w-4xl mx-auto px-4 py-3.5 space-y-3">
-      <div class="flex items-center justify-between gap-2">
-        <div class="flex items-center gap-3 min-w-0">
-          <div class="w-11 h-11 rounded-2xl bg-teal-500/20 border border-teal-400/40 flex items-center justify-center shrink-0">
-            <span class="text-teal-300 font-extrabold text-xl">ع</span>
-          </div>
-          <div class="min-w-0">
-            <div class="flex items-center gap-2 flex-wrap">
-              <h1 class="text-lg sm:text-xl font-extrabold tracking-tight">عوف — متابعة المخزن</h1>
-              <span id="db-status-badge" class="text-[11px] px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30 font-bold">
-                جاري الاتصال...
-              </span>
-            </div>
-            <p class="text-xs text-slate-300 truncate">متابعة الأرصدة والمبيعات والكميات المتبقية وتصوير ورق الجرد</p>
-          </div>
-        </div>
-
-        <!-- أزرار التحكم السريعة -->
-        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <button
-            id="btn-open-add-item"
-            type="button"
-            class="px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-extrabold transition flex items-center gap-1 shadow"
-          >
-            <span>+</span>
-            <span>صنف جديد</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- البحث + زر تصوير / رفع ورقة الجرد -->
-      <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-        <div class="sm:col-span-7">
-          <input
-            id="search-input"
-            type="search"
-            placeholder="ابحث باسم الصنف أو التصنيف أو رقم (عربي أو إنجليزي مثل ٤٠٠ أو 400)..."
-            class="w-full rounded-xl bg-slate-800 text-white placeholder-slate-400 border border-slate-700 focus:border-teal-400 focus:outline-none px-3.5 py-2.5 text-sm font-semibold"
-          />
-        </div>
-        <div class="sm:col-span-5">
-          <button
-            id="btn-open-scan"
-            type="button"
-            class="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.99] text-slate-950 font-extrabold text-sm transition flex items-center justify-center gap-2 shadow"
-          >
-            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
-              <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
-            </svg>
-            <span>تصوير / رفع ورقة جرد</span>
-          </button>
-        </div>
-      </div>
-    </div>
-  </header>
-
-  <main class="max-w-4xl mx-auto px-4 pt-5 space-y-5">
-
-    <!-- مؤشرات الأرصدة الرئيسية (KPIs) -->
-    <section aria-label="ملخص المخزن" class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-      <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80">
-        <p class="text-xs text-slate-500 font-bold">إجمالي الأصناف</p>
-        <p id="kpi-items-count" class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">0</p>
-      </div>
-      <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80">
-        <p class="text-xs text-slate-500 font-bold">إجمالي الرصيد الكلي</p>
-        <p id="kpi-opening-total" class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">0</p>
-      </div>
-      <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80">
-        <p class="text-xs text-slate-500 font-bold">إجمالي المباع</p>
-        <p id="kpi-sold-total" class="text-xl sm:text-2xl font-extrabold text-amber-600 mt-1">0</p>
-      </div>
-      <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80">
-        <p class="text-xs text-slate-500 font-bold">إجمالي المتبقي</p>
-        <p id="kpi-remaining-total" class="text-xl sm:text-2xl font-extrabold text-teal-700 mt-1">0</p>
-      </div>
-    </section>
-
-    <!-- شريط حالة Firebase وتهيئة بيانات البداية -->
-    <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-      <div class="space-y-0.5">
-        <p class="text-xs sm:text-sm font-extrabold text-slate-900">
-          قاعدة بيانات الفرع (Firebase Realtime Database): <span id="db-detail-text" class="text-teal-700">almotamayez-store</span>
-        </p>
-        <p class="text-xs text-slate-500">
-          أي تحديث في المباع أو المتبقي أو تصوير ورقة الجرد يُحدّث الرصيد فورًا ويدعم أرقام (٤٠٠ و 400).
-        </p>
-      </div>
-      <div class="flex items-center gap-2 shrink-0">
-        <button
-          id="btn-seed-defaults"
-          type="button"
-          class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold transition"
-        >
-          تهيئة بيانات البداية
-        </button>
-      </div>
-    </section>
-
-    <!-- فلاتر التصنيفات -->
-    <section aria-label="فلاتر التصنيفات" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1" id="category-filters">
-      <!-- يتم إنشاؤها تلقائيًا -->
-    </section>
-
-    <!-- قائمة بطاقات الأصناف -->
-    <section aria-label="أصناف المخزن" class="space-y-3">
-      <div class="flex items-center justify-between">
-        <h2 class="text-base sm:text-lg font-extrabold text-slate-900">أرصدة المخزن الحالية</h2>
-        <span id="visible-items-label" class="text-xs font-bold text-slate-500">0 صنف معروض</span>
-      </div>
-      <div id="items-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <!-- يتم توليد البطاقات ديناميكياً -->
-      </div>
-    </section>
-
-    <!-- سجل جلسات تصوير ورق الجرد الأخيرة -->
-    <section aria-label="سجل تصوير ورق الجرد" class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/90 space-y-3">
-      <div class="flex items-center justify-between">
-        <h2 class="text-sm sm:text-base font-extrabold text-slate-900">سجل تصوير ورق الجرد</h2>
-        <span id="scans-count-label" class="text-xs font-bold text-slate-500">0 جلسة</span>
-      </div>
-      <div id="scans-list" class="space-y-2 text-xs">
-        <p class="text-slate-400">لا توجد جلسات تصوير مسجلة بعد.</p>
-      </div>
-    </section>
-
-  </main>
-
-  <!-- نافذة تصوير / رفع ورقة الجرد ومراجعة OCR -->
-  <div id="scan-modal" class="fixed inset-0 z-40 hidden bg-slate-950/75 overflow-y-auto">
-    <div class="min-h-screen px-4 py-6 flex items-start sm:items-center justify-center">
-      <div class="w-full max-w-xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
-        <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
-          <div>
-            <h3 class="text-base sm:text-lg font-extrabold">تصوير / رفع ورقة جرد — عوف</h3>
-            <p class="text-xs text-slate-300">يقرأ الأرقام العربية (٠-٩) والإنجليزية (0-9) تلقائيًا</p>
-          </div>
-          <button id="btn-close-scan" type="button" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold">✕</button>
-        </div>
-
-        <div class="p-5 space-y-4">
-          <div>
-            <label for="scan-photo-input" class="block text-xs font-extrabold text-slate-700 mb-2">
-              التقط صورة لورقة الجرد أو اخترها من الهاتف:
-            </label>
-            <input
-              id="scan-photo-input"
-              type="file"
-              accept="image/*"
-              capture="environment"
-              class="block w-full text-xs text-slate-600 file:ml-3 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-extrabold file:bg-teal-600 file:text-white hover:file:bg-teal-700 cursor-pointer border border-slate-300 rounded-xl p-1.5"
-            />
-          </div>
-
-          <div id="scan-preview-box" class="hidden space-y-2">
-            <img id="scan-preview-img" src="" alt="معاينة ورقة الجرد" class="w-full max-h-56 object-contain rounded-xl border border-slate-200 bg-slate-50" />
-            <div class="flex items-center justify-between gap-2 text-xs">
-              <span id="scan-ocr-status" class="font-bold text-teal-700">جاهز لقراءة النص...</span>
-              <button id="btn-re-ocr" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold">
-                إعادة قراءة الصورة
-              </button>
-            </div>
-            <div id="scan-ocr-raw-box" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-3">
-              <p class="text-[11px] font-bold text-slate-500 mb-1">النص المستخرج من الصورة:</p>
-              <p id="scan-ocr-raw-text" class="text-xs text-slate-800 whitespace-pre-wrap break-words"></p>
-            </div>
-          </div>
-
-          <hr class="border-slate-200" />
-
-          <form id="scan-confirm-form" class="space-y-3.5">
-            <h4 class="text-sm font-extrabold text-slate-900">مراجعة واعتماد التحديث في قاعدة البيانات:</h4>
-
-            <div>
-              <label for="scan-target-item" class="block text-xs font-bold text-slate-700 mb-1">اختر الصنف</label>
-              <select id="scan-target-item" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-bold focus:border-teal-500 focus:outline-none"></select>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label for="scan-mode-select" class="block text-xs font-bold text-slate-700 mb-1">نوع التحديث</label>
-                <select id="scan-mode-select" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold focus:border-teal-500 focus:outline-none">
-                  <option value="add_sold">إضافة كمية مباعة جديدة (خصم من المتبقي)</option>
-                  <option value="set_sold">تحديد إجمالي المباع في الجرد</option>
-                  <option value="set_remaining">تحديد الكمية المتبقية الفعلية في الورقة</option>
-                </select>
-              </div>
-
-              <div>
-                <label for="scan-qty-field" class="block text-xs font-bold text-slate-700 mb-1">
-                  الكمية (مثال: ٤٠٠ أو 400)
-                </label>
-                <input
-                  id="scan-qty-field"
-                  type="text"
-                  required
-                  placeholder="مثال: ٤٠٠ أو 400"
-                  class="w-full rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-teal-500 focus:outline-none px-3.5 py-2.5 text-sm font-extrabold"
-                />
-                <p id="scan-qty-normalized" class="text-[11px] font-bold text-teal-700 mt-1">الرقم الموحد: 0</p>
-              </div>
-            </div>
-
-            <div>
-              <label for="scan-note-field" class="block text-xs font-bold text-slate-700 mb-1">ملاحظة الجرد (اختياري)</label>
-              <input
-                id="scan-note-field"
-                type="text"
-                placeholder="مثال: جرد مسائي - الفرع الرئيسي"
-                class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs sm:text-sm font-semibold focus:border-teal-500 focus:outline-none"
-              />
-            </div>
-
-            <div class="pt-2 flex items-center justify-end gap-2">
-              <button type="button" id="btn-cancel-scan" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">
-                إلغاء
-              </button>
-              <button type="submit" class="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-extrabold shadow">
-                حفظ وتحديث المخزن
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- نافذة إضافة صنف جديد -->
-  <div id="add-item-modal" class="fixed inset-0 z-40 hidden bg-slate-950/75 overflow-y-auto">
-    <div class="min-h-screen px-4 py-6 flex items-center justify-center">
-      <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
-        <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
-          <h3 class="text-base font-extrabold">إضافة صنف جديد — عوف</h3>
-          <button id="btn-close-add-item" type="button" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold">✕</button>
-        </div>
-
-        <form id="add-item-form" class="p-5 space-y-3.5">
-          <div>
-            <label for="add-name" class="block text-xs font-bold text-slate-700 mb-1">اسم الصنف</label>
-            <input id="add-name" type="text" required placeholder="مثال: AirPods Pro 2" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold focus:border-teal-500 focus:outline-none" />
-          </div>
-
-          <div>
-            <label for="add-category" class="block text-xs font-bold text-slate-700 mb-1">التصنيف</label>
-            <input id="add-category" type="text" placeholder="مثال: سماعات وإيربودز" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold focus:border-teal-500 focus:outline-none" />
-          </div>
-
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label for="add-opening" class="block text-xs font-bold text-slate-700 mb-1">الرصيد الكلي (عربي/إنجليزي)</label>
-              <input id="add-opening" type="text" required placeholder="مثال: ١٠٠٠ أو 1000" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-extrabold focus:border-teal-500 focus:outline-none" />
-            </div>
-
-            <div>
-              <label for="add-sold" class="block text-xs font-bold text-slate-700 mb-1">المباع (عربي/إنجليزي)</label>
-              <input id="add-sold" type="text" placeholder="مثال: ٤٠٠ أو 400" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-extrabold focus:border-teal-500 focus:outline-none" />
-            </div>
-          </div>
-
-          <div class="pt-2 flex items-center justify-end gap-2">
-            <button type="button" id="btn-cancel-add-item" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">إلغاء</button>
-            <button type="submit" class="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-extrabold">حفظ الصنف</button>
-          </div>
-        </form>
-      </div>
-    </div>
-  </div>
-
-  <!-- نافذة تعديل كمية صنف يدويًا -->
-  <div id="edit-item-modal" class="fixed inset-0 z-40 hidden bg-slate-950/75 overflow-y-auto">
-    <div class="min-h-screen px-4 py-6 flex items-center justify-center">
-      <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
-        <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
-          <h3 id="edit-modal-title" class="text-base font-extrabold">تعديل أرصدة الصنف</h3>
-          <button id="btn-close-edit-item" type="button" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold">✕</button>
-        </div>
-
-        <form id="edit-item-form" class="p-5 space-y-3.5">
-          <input id="edit-item-id" type="hidden" />
-          <div>
-            <label for="edit-opening" class="block text-xs font-bold text-slate-700 mb-1">الرصيد الكلي (عربي أو إنجليزي)</label>
-            <input id="edit-opening" type="text" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-extrabold focus:border-teal-500 focus:outline-none" />
-          </div>
-
-          <div>
-            <label for="edit-sold" class="block text-xs font-bold text-slate-700 mb-1">إجمالي المباع (عربي أو إنجليزي)</label>
-            <input id="edit-sold" type="text" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-extrabold focus:border-teal-500 focus:outline-none" />
-          </div>
-
-          <div class="pt-2 flex items-center justify-end gap-2">
-            <button type="button" id="btn-cancel-edit-item" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">إلغاء</button>
-            <button type="submit" class="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-extrabold">حفظ التعديل</button>
-          </div>
-        </form>
-      </div>
-    </div>
-  </div>
-
-  <!-- إعدادات PWA: Manifest وأيقونة SVG/PNG + Service Worker -->
-  <script>
-    (function setupPwaManifestAndWorker() {
-      const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-        <rect width="512" height="512" rx="112" fill="#0f172a"/>
-        <rect x="36" y="36" width="440" height="440" rx="88" fill="none" stroke="#14b8a6" stroke-width="10" stroke-opacity="0.45"/>
-        <text x="256" y="295" text-anchor="middle" font-family="Cairo, Arial, sans-serif" font-size="220" font-weight="800" fill="#2dd4bf">ع</text>
-        <text x="256" y="395" text-anchor="middle" font-family="Cairo, Arial, sans-serif" font-size="56" font-weight="700" fill="#f8fafc">عوف</text>
-      </svg>`;
-      const iconDataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgIcon);
-
-      // إضافة أيقونة Apple Touch Icon
-      const appleIcon = document.createElement('link');
-      appleIcon.rel = 'apple-touch-icon';
-      appleIcon.href = iconDataUrl;
-      document.head.appendChild(appleIcon);
-
-      // إنشاء Web App Manifest ديناميكي عبر Blob URL
-      try {
-        const manifestObj = {
-          name: 'عوف - المخزن',
-          short_name: 'عوف المخزن',
-          description: 'تطبيق عوف لمتابعة المخزن وتصوير ورق الجرد والأرصدة المتبقية',
-          start_url: './',
-          scope: './',
-          display: 'standalone',
-          orientation: 'portrait',
-          background_color: '#0f172a',
-          theme_color: '#0f172a',
-          dir: 'rtl',
-          lang: 'ar',
-          icons: [
-            {
-              src: iconDataUrl,
-              sizes: '192x192',
-              type: 'image/svg+xml',
-              purpose: 'any maskable'
-            },
-            {
-              src: iconDataUrl,
-              sizes: '512x512',
-              type: 'image/svg+xml',
-              purpose: 'any maskable'
-            }
-          ]
-        };
-
-        const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
-        const manifestUrl = URL.createObjectURL(manifestBlob);
-        const manifestLink = document.createElement('link');
-        manifestLink.rel = 'manifest';
-        manifestLink.href = manifestUrl;
-        document.head.appendChild(manifestLink);
-      } catch (err) {
-        console.warn('Manifest setup skipped:', err);
-      }
-
-      // تسجيل Service Worker خفيف عند العمل عبر HTTP/HTTPS
-      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.protocol === 'http:')) {
-        try {
-          const swCode = `
-            const CACHE_NAME = 'auf-inventory-v1';
-            self.addEventListener('install', (event) => {
-              self.skipWaiting();
-            });
-            self.addEventListener('activate', (event) => {
-              event.waitUntil(self.clients.claim());
-            });
-            self.addEventListener('fetch', (event) => {
-              if (event.request.method !== 'GET') return;
-              event.respondWith(
-                fetch(event.request).catch(() => caches.match(event.request))
-              );
-            });
-          `;
-          const swBlob = new Blob([swCode], { type: 'application/javascript' });
-          const swUrl = URL.createObjectURL(swBlob);
-          navigator.serviceWorker.register(swUrl).catch(() => {});
-        } catch (_) {}
-      }
-    })();
-  </script>
-
-  <!-- منطق التطبيق الأساسي + Firebase Realtime Database v10.12.2 -->
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getDatabase, ref, set, remove, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-    import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js";
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import { getDatabase, ref, set, remove, onValue } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
-    // إعدادات Firebase الخاصة بالفرع
     const firebaseConfig = {
       apiKey: "AIzaSyB2KzYh0AvprFWMmEYXPFmtcazYgCZ6fOo",
       authDomain: "almotamayez-store.firebaseapp.com",
@@ -467,754 +21,899 @@
       measurementId: "G-MF9QTTD71S"
     };
 
-    const app = initializeApp(firebaseConfig);
     try {
-      getAnalytics(app);
-    } catch (_) {}
+      const app = initializeApp(firebaseConfig);
+      const db = getDatabase(app);
+      window.aufFirebase = {
+        db,
+        ref,
+        set,
+        remove,
+        onValue,
+        ready: true
+      };
+    } catch (e) {
+      window.aufFirebase = { ready: false, error: e };
+    }
+    window.dispatchEvent(new Event("auf-firebase-ready"));
+  </script>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-12">
+  <!-- الهيدر -->
+  <header class="sticky top-0 z-30 bg-slate-900 text-white shadow">
+    <div class="max-w-4xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-500 text-slate-950 font-black text-xl flex items-center justify-center">
+          ع
+        </div>
+        <div>
+          <h1 class="text-lg font-extrabold leading-tight">عوف — متابعة المخزن</h1>
+          <div class="flex items-center gap-2 mt-0.5">
+            <span id="dbStatusBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+              جاري الاتصال بقاعدة بيانات الفرع...
+            </span>
+          </div>
+        </div>
+      </div>
 
-    const db = getDatabase(app);
-    const itemsDbRef = ref(db, "auf_inventory/items");
-    const scansDbRef = ref(db, "auf_inventory/scans");
+      <button type="button" id="openAddModalBtn"
+        class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 font-bold text-sm transition cursor-pointer">
+        + صنف جديد
+      </button>
+    </div>
+  </header>
 
-    const LOCAL_ITEMS_KEY = "auf_local_items_fallback_v1";
-    const LOCAL_SCANS_KEY = "auf_local_scans_fallback_v1";
-    const DELETED_ITEMS_KEY = "auf_deleted_item_ids";
+  <main class="max-w-4xl mx-auto px-4 pt-5 space-y-5">
+    <!-- البحث وتصوير ورقة الجرد -->
+    <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+      <input id="searchInput" type="text"
+        placeholder="ابحث باسم الصنف أو التصنيف أو رقم (عربي أو إنجليزي مثل ٤٠٠ أو 400)..."
+        class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <label for="scanFileInput"
+          class="flex items-center justify-center gap-2 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.99] text-slate-950 font-bold py-2.5 px-4 text-sm cursor-pointer transition text-center">
+          <span>📷 تصوير / رفع ورقة جرد</span>
+          <input id="scanFileInput" type="file" accept="image/*" capture="environment" class="hidden" />
+        </label>
+
+        <button type="button" id="quickAddBtn"
+          class="rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-bold py-2.5 px-4 text-sm cursor-pointer transition">
+          إضافة صنف سريع
+        </button>
+      </div>
+    </section>
+
+    <!-- ملخص الأرصدة -->
+    <section class="grid grid-cols-3 gap-3">
+      <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200">
+        <div class="text-xs text-slate-500 font-semibold">الرصيد الكلي</div>
+        <div id="totalOpening" class="text-xl sm:text-2xl font-black text-slate-900 mt-1">0</div>
+      </div>
+      <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200">
+        <div class="text-xs text-slate-500 font-semibold">إجمالي المباع</div>
+        <div id="totalSold" class="text-xl sm:text-2xl font-black text-amber-600 mt-1">0</div>
+      </div>
+      <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200">
+        <div class="text-xs text-slate-500 font-semibold">إجمالي المتبقي</div>
+        <div id="totalRemaining" class="text-xl sm:text-2xl font-black text-emerald-600 mt-1">0</div>
+      </div>
+    </section>
+
+    <!-- فلاتر التصنيفات -->
+    <section id="categoryBar" class="flex items-center gap-2 overflow-x-auto pb-1"></section>
+
+    <!-- قائمة الأصناف -->
+    <section class="space-y-2.5">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-extrabold text-slate-800">أرصدة المخزن الحالية</h2>
+        <span id="itemsCountLabel" class="text-xs font-bold text-slate-500">0 صنف</span>
+      </div>
+      <div id="itemsList" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+    </section>
+
+    <!-- سجل تصوير ورق الجرد -->
+    <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-2.5">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-extrabold text-slate-800">سجل تصوير ورق الجرد</h2>
+        <span id="scansCountLabel" class="text-xs font-semibold text-slate-500">0 جلسة</span>
+      </div>
+      <div id="scansList" class="space-y-2 text-xs text-slate-600"></div>
+    </section>
+  </main>
+
+  <!-- مودال إضافة / تعديل صنف -->
+  <div id="itemModal" class="fixed inset-0 z-50 hidden bg-slate-950/60 items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 id="itemModalTitle" class="text-base font-extrabold text-slate-900">صنف جديد</h3>
+        <button type="button" data-close-modal="itemModal" class="text-slate-400 hover:text-slate-700 font-bold text-lg px-2 cursor-pointer">✕</button>
+      </div>
+
+      <form id="itemForm" class="space-y-3">
+        <input type="hidden" id="editItemId" />
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">اسم الصنف</label>
+          <input id="itemNameInput" type="text" required placeholder="مثال: AirPods Pro 2"
+            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">التصنيف</label>
+          <input id="itemCategoryInput" type="text" placeholder="مثال: سماعات وإيربودز"
+            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">الرصيد الكلي (عربي أو إنجليزي)</label>
+            <input id="itemOpeningInput" type="text" required placeholder="مثال: 1000 أو ١٠٠٠"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">المباع (عربي أو إنجليزي)</label>
+            <input id="itemSoldInput" type="text" placeholder="مثال: 400 أو ٤٠٠"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+        </div>
+
+        <div class="bg-slate-50 rounded-xl p-3 flex items-center justify-between text-xs">
+          <span class="font-bold text-slate-600">المتبقي المحسوب تلقائيًا:</span>
+          <span id="previewRemaining" class="text-base font-black text-emerald-600">0</span>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" data-close-modal="itemModal"
+            class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer">
+            إلغاء
+          </button>
+          <button type="submit"
+            class="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs cursor-pointer">
+            حفظ الصنف
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- مودال مراجعة صورة الجرد -->
+  <div id="scanModal" class="fixed inset-0 z-50 hidden bg-slate-950/60 items-center justify-center p-4">
+    <div class="bg-white w-full max-w-lg rounded-2xl p-5 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="text-base font-extrabold text-slate-900">مراجعة ورقة الجرد المصورة</h3>
+        <button type="button" data-close-modal="scanModal" class="text-slate-400 hover:text-slate-700 font-bold text-lg px-2 cursor-pointer">✕</button>
+      </div>
+
+      <img id="scanPreviewImg" src="" alt="صورة ورقة الجرد" class="w-full max-h-52 object-contain rounded-xl border border-slate-200 bg-slate-50" />
+
+      <div id="ocrStatusText" class="text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-2.5">
+        جاري قراءة النص والأرقام من الصورة...
+      </div>
+
+      <form id="scanConfirmForm" class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">اختر الصنف المراد تحديثه</label>
+          <select id="scanItemSelect" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"></select>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">نوع التحديث</label>
+            <select id="scanUpdateMode" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+              <option value="set_sold">تحديث إجمالي المباع (يخصم من الرصيد الكلي)</option>
+              <option value="add_sold">إضافة مبيعات جديدة على المباع الحالي</option>
+              <option value="set_remaining">تعيين المتبقي الفعلي مباشرة (يحسب المباع تلقائيًا)</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">الرقم المستخرج / المعدّل (عربي أو إنجليزي)</label>
+            <input id="scanQtyInput" type="text" required placeholder="مثال: 400 أو ٤٠٠"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">النص المقروء من الصورة (للمراجعة)</label>
+          <textarea id="ocrRawText" rows="2" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600"></textarea>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" data-close-modal="scanModal"
+            class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer">
+            إلغاء
+          </button>
+          <button type="submit"
+            class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs cursor-pointer">
+            تأكيد وتحديث المخزن
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast إشعار سريع -->
+  <div id="toastBox" class="fixed bottom-4 left-4 right-4 sm:right-auto sm:w-80 z-50 hidden bg-slate-900 text-white text-xs font-bold px-4 py-3 rounded-xl shadow-lg border border-slate-700"></div>
+
+  <script>
+    const LOCAL_ITEMS_KEY = "auf_inventory_items_v1";
+    const LOCAL_SCANS_KEY = "auf_inventory_scans_v1";
+    const DELETED_IDS_KEY = "auf_deleted_item_ids_v1";
 
     const DEFAULT_ITEMS = [
       {
-        id: "airpods-pro-2",
+        id: "item_airpods_pro_2",
         name: "AirPods Pro 2",
         category: "سماعات وإيربودز",
-        opening: 1000,
-        sold: 400,
-        updatedAt: formatTimeNow()
-      },
-      {
-        id: "soundcore-r50i-nc",
-        name: "Soundcore R50i NC",
-        category: "سماعات وإيربودز",
-        opening: 500,
-        sold: 150,
-        updatedAt: formatTimeNow()
-      },
-      {
-        id: "cmf-watch-pro-2",
-        name: "CMF Watch Pro 2",
-        category: "ساعات ذكية",
-        opening: 250,
-        sold: 75,
-        updatedAt: formatTimeNow()
+        opening_qty: 1000,
+        sold_qty: 400,
+        remaining_qty: 600,
+        last_updated: new Date().toISOString()
       }
     ];
 
-    /**
-     * توحيد الأرقام العربية الهندية (٠-٩) والفارسية (۰-۹) إلى أرقام إنجليزية (0-9)
-     */
-    function normalizeDigits(text = "") {
-      const map = {
-        "٠": "0", "١": "1", "٢": "2", "٣": "3", "٤": "4",
-        "٥": "5", "٦": "6", "٧": "7", "٨": "8", "٩": "9",
-        "۰": "0", "۱": "1", "۲": "2", "۳": "3", "۴": "4",
-        "۵": "5", "۶": "6", "۷": "7", "۸": "8", "۹": "9"
-      };
-      return String(text).replace(/[٠-٩۰-۹]/g, (ch) => map[ch] ?? ch);
+    let state = {
+      items: [],
+      scans: [],
+      deletedIds: new Set(),
+      search: "",
+      activeCategory: "الكل",
+      currentScanDataUrl: ""
+    };
+
+    function normalizeDigits(val) {
+      if (val === null || val === undefined) return "";
+      const str = String(val)
+        .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 1632))
+        .replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 1776));
+      return str.trim();
     }
 
-    /**
-     * تحويل أي نص رقمي (عربي أو إنجليزي) إلى عدد صحيح موجب
-     */
-    function parseQty(raw, fallback = 0) {
+    function parseQty(val, fallback = 0) {
+      const cleaned = normalizeDigits(val).replace(/[^0-9.-]/g, "");
+      const num = Number(cleaned);
+      return Number.isFinite(num) ? Math.max(0, Math.round(num)) : fallback;
+    }
+
+    function computeItem(raw) {
+      const opening = parseQty(raw.opening_qty, 0);
+      const sold = parseQty(raw.sold_qty, 0);
+      const remaining = Math.max(0, opening - sold);
+      return {
+        id: String(raw.id),
+        name: String(raw.name || "صنف بدون اسم").trim(),
+        category: String(raw.category || "عام").trim() || "عام",
+        opening_qty: opening,
+        sold_qty: sold,
+        remaining_qty: remaining,
+        last_updated: raw.last_updated || new Date().toISOString()
+      };
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById("toastBox");
+      if (!box) return;
+      box.textContent = msg;
+      box.classList.remove("hidden");
+      clearTimeout(window.__aufToastTimer);
+      window.__aufToastTimer = setTimeout(() => {
+        box.classList.add("hidden");
+      }, 2600);
+    }
+
+    function loadDeletedIds() {
       try {
-        const cleaned = normalizeDigits(raw).replace(/[,،\s]/g, "");
-        const match = cleaned.match(/\d+/);
-        if (!match) return fallback;
-        const num = parseInt(match[0], 10);
-        return Number.isFinite(num) && num >= 0 ? num : fallback;
+        const arr = JSON.parse(localStorage.getItem(DELETED_IDS_KEY) || "[]");
+        state.deletedIds = new Set(Array.isArray(arr) ? arr.map(String) : []);
       } catch (_) {
-        return fallback;
+        state.deletedIds = new Set();
       }
     }
 
-    function computeRemaining(item) {
-      const opening = parseQty(item.opening, 0);
-      const sold = parseQty(item.sold, 0);
-      return Math.max(0, opening - sold);
+    function saveDeletedIds() {
+      try {
+        localStorage.setItem(DELETED_IDS_KEY, JSON.stringify(Array.from(state.deletedIds)));
+      } catch (_) {}
     }
 
-    function formatTimeNow() {
+    function saveLocalState() {
       try {
-        return new Date().toLocaleString("ar-EG", {
+        localStorage.setItem(LOCAL_ITEMS_KEY, JSON.stringify(state.items));
+        localStorage.setItem(LOCAL_SCANS_KEY, JSON.stringify(state.scans.slice(0, 25)));
+      } catch (_) {}
+    }
+
+    function loadInitialState() {
+      loadDeletedIds();
+      try {
+        const rawItems = localStorage.getItem(LOCAL_ITEMS_KEY);
+        if (rawItems !== null) {
+          const parsed = JSON.parse(rawItems);
+          state.items = Array.isArray(parsed)
+            ? parsed.filter(it => it && !state.deletedIds.has(String(it.id))).map(computeItem)
+            : [];
+        } else {
+          state.items = DEFAULT_ITEMS.filter(it => !state.deletedIds.has(it.id)).map(computeItem);
+        }
+      } catch (_) {
+        state.items = DEFAULT_ITEMS.map(computeItem);
+      }
+
+      try {
+        const rawScans = JSON.parse(localStorage.getItem(LOCAL_SCANS_KEY) || "[]");
+        state.scans = Array.isArray(rawScans) ? rawScans : [];
+      } catch (_) {
+        state.scans = [];
+      }
+
+      saveLocalState();
+      renderAll();
+    }
+
+    async function persistItemToCloud(item) {
+      const computed = computeItem(item);
+      state.deletedIds.delete(computed.id);
+      saveDeletedIds();
+
+      const idx = state.items.findIndex(x => String(x.id) === computed.id);
+      if (idx >= 0) {
+        state.items[idx] = computed;
+      } else {
+        state.items.unshift(computed);
+      }
+      saveLocalState();
+      renderAll();
+
+      if (window.aufFirebase && window.aufFirebase.ready) {
+        try {
+          const { db, ref, set } = window.aufFirebase;
+          await set(ref(db, `auf_inventory/items/${computed.id}`), computed);
+        } catch (err) {
+          console.warn("Firebase save fallback:", err);
+        }
+      }
+    }
+
+    async function deleteItemEverywhere(itemId) {
+      const idStr = String(itemId);
+      state.deletedIds.add(idStr);
+      saveDeletedIds();
+
+      state.items = state.items.filter(it => String(it.id) !== idStr);
+      saveLocalState();
+      renderAll();
+      showToast("تم حذف الصنف");
+
+      if (window.aufFirebase && window.aufFirebase.ready) {
+        try {
+          const { db, ref, remove } = window.aufFirebase;
+          await remove(ref(db, `auf_inventory/items/${idStr}`));
+        } catch (err) {
+          console.warn("Firebase remove fallback:", err);
+        }
+      }
+    }
+
+    async function persistScanRecord(scanObj) {
+      state.scans.unshift(scanObj);
+      state.scans = state.scans.slice(0, 25);
+      saveLocalState();
+      renderScans();
+
+      if (window.aufFirebase && window.aufFirebase.ready) {
+        try {
+          const { db, ref, set } = window.aufFirebase;
+          await set(ref(db, `auf_inventory/scans/${scanObj.id}`), {
+            id: scanObj.id,
+            itemName: scanObj.itemName,
+            modeLabel: scanObj.modeLabel,
+            qty: scanObj.qty,
+            rawText: scanObj.rawText,
+            createdAt: scanObj.createdAt
+          });
+        } catch (err) {
+          console.warn("Firebase scan save fallback:", err);
+        }
+      }
+    }
+
+    function bindFirebaseListeners() {
+      const badge = document.getElementById("dbStatusBadge");
+      if (!window.aufFirebase || !window.aufFirebase.ready) {
+        if (badge) {
+          badge.textContent = "وضع محلي سريع (متصل بالحفظ الفوري)";
+          badge.className = "text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/30";
+        }
+        return;
+      }
+
+      if (badge) {
+        badge.textContent = "متصل بقاعدة بيانات الفرع";
+        badge.className = "text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30";
+      }
+
+      const { db, ref, onValue } = window.aufFirebase;
+
+      onValue(ref(db, "auf_inventory/items"), (snap) => {
+        const val = snap.val();
+        if (val && typeof val === "object") {
+          const cloudItems = Object.values(val)
+            .filter(it => it && it.id && !state.deletedIds.has(String(it.id)))
+            .map(computeItem);
+
+          const mergedMap = new Map();
+          cloudItems.forEach(it => mergedMap.set(it.id, it));
+          state.items.forEach(localIt => {
+            if (state.deletedIds.has(localIt.id)) return;
+            const existing = mergedMap.get(localIt.id);
+            if (!existing) {
+              mergedMap.set(localIt.id, localIt);
+            } else if (new Date(localIt.last_updated) > new Date(existing.last_updated)) {
+              mergedMap.set(localIt.id, localIt);
+            }
+          });
+
+          state.items = Array.from(mergedMap.values());
+          saveLocalState();
+          renderAll();
+        }
+      });
+
+      onValue(ref(db, "auf_inventory/scans"), (snap) => {
+        const val = snap.val();
+        if (val && typeof val === "object") {
+          const cloudScans = Object.values(val).filter(Boolean);
+          cloudScans.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+          if (cloudScans.length > 0) {
+            state.scans = cloudScans.slice(0, 25);
+            saveLocalState();
+            renderScans();
+          }
+        }
+      });
+    }
+
+    function renderSummary() {
+      const openingSum = state.items.reduce((acc, it) => acc + it.opening_qty, 0);
+      const soldSum = state.items.reduce((acc, it) => acc + it.sold_qty, 0);
+      const remainingSum = state.items.reduce((acc, it) => acc + it.remaining_qty, 0);
+
+      document.getElementById("totalOpening").textContent = openingSum.toLocaleString("en-US");
+      document.getElementById("totalSold").textContent = soldSum.toLocaleString("en-US");
+      document.getElementById("totalRemaining").textContent = remainingSum.toLocaleString("en-US");
+    }
+
+    function renderCategories() {
+      const bar = document.getElementById("categoryBar");
+      const cats = ["الكل", ...Array.from(new Set(state.items.map(i => i.category)))];
+      if (!cats.includes(state.activeCategory)) {
+        state.activeCategory = "الكل";
+      }
+
+      bar.innerHTML = cats.map(cat => {
+        const active = state.activeCategory === cat;
+        return `
+          <button type="button" data-category="${escapeHtml(cat)}"
+            class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-extrabold cursor-pointer transition ${
+              active
+                ? "bg-slate-900 text-white"
+                : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-100"
+            }">
+            ${escapeHtml(cat)}
+          </button>
+        `;
+      }).join("");
+    }
+
+    function getFilteredItems() {
+      const q = normalizeDigits(state.search).toLowerCase();
+      return state.items.filter(it => {
+        if (state.deletedIds.has(it.id)) return false;
+        const matchCat = state.activeCategory === "الكل" || it.category === state.activeCategory;
+        if (!matchCat) return false;
+        if (!q) return true;
+        return (
+          it.name.toLowerCase().includes(q) ||
+          it.category.toLowerCase().includes(q) ||
+          String(it.opening_qty).includes(q) ||
+          String(it.sold_qty).includes(q) ||
+          String(it.remaining_qty).includes(q)
+        );
+      });
+    }
+
+    function renderItems() {
+      const list = document.getElementById("itemsList");
+      const countLabel = document.getElementById("itemsCountLabel");
+      const filtered = getFilteredItems();
+
+      countLabel.textContent = `${filtered.length} صنف`;
+
+      if (filtered.length === 0) {
+        list.innerHTML = `
+          <div class="col-span-full bg-white rounded-2xl p-6 text-center text-sm text-slate-500 border border-slate-200">
+            لا توجد أصناف معروضة حالياً. اضغط <strong>+ صنف جديد</strong> لإضافة صنف.
+          </div>
+        `;
+        return;
+      }
+
+      list.innerHTML = filtered.map(it => `
+        <div data-item-card="${escapeHtml(it.id)}"
+          class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 hover:border-slate-300 transition space-y-3 cursor-pointer">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <span class="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 mb-1">
+                ${escapeHtml(it.category)}
+              </span>
+              <h3 class="text-base font-extrabold text-slate-900">${escapeHtml(it.name)}</h3>
+            </div>
+
+            <div class="flex items-center gap-1.5" data-stop-card="true">
+              <button type="button" data-edit-id="${escapeHtml(it.id)}"
+                class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer">
+                تعديل
+              </button>
+              <button type="button" data-delete-id="${escapeHtml(it.id)}"
+                class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold cursor-pointer">
+                حذف
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 bg-slate-50 rounded-xl p-2.5 text-center">
+            <div>
+              <div class="text-[11px] text-slate-500">الكلي</div>
+              <div class="text-sm font-extrabold text-slate-800">${it.opening_qty.toLocaleString("en-US")}</div>
+            </div>
+            <div>
+              <div class="text-[11px] text-slate-500">المباع</div>
+              <div class="text-sm font-extrabold text-amber-600">${it.sold_qty.toLocaleString("en-US")}</div>
+            </div>
+            <div>
+              <div class="text-[11px] text-slate-500">المتبقي</div>
+              <div class="text-base font-black text-emerald-600">${it.remaining_qty.toLocaleString("en-US")}</div>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 pt-1" data-stop-card="true">
+            <span class="text-[11px] text-slate-400">اضغط على الصنف للتعديل</span>
+            <button type="button" data-quick-sell-id="${escapeHtml(it.id)}"
+              class="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold cursor-pointer">
+              + بيع 1
+            </button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function renderScans() {
+      const list = document.getElementById("scansList");
+      const label = document.getElementById("scansCountLabel");
+      label.textContent = `${state.scans.length} جلسة`;
+
+      if (state.scans.length === 0) {
+        list.innerHTML = `<div class="text-slate-400">لم يتم تصوير أوراق جرد بعد.</div>`;
+        return;
+      }
+
+      list.innerHTML = state.scans.map(sc => `
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 rounded-xl px-3 py-2 border border-slate-100">
+          <div>
+            <span class="font-extrabold text-slate-800">${escapeHtml(sc.itemName || "صنف")}</span>
+            <span class="mx-1 text-slate-400">•</span>
+            <span class="text-slate-600">${escapeHtml(sc.modeLabel || "تحديث")}</span>
+            <span class="mx-1 text-slate-400">•</span>
+            <span class="font-bold text-emerald-700">الرقم: ${Number(sc.qty || 0).toLocaleString("en-US")}</span>
+          </div>
+          <span class="text-[11px] text-slate-400">${formatTime(sc.createdAt)}</span>
+        </div>
+      `).join("");
+    }
+
+    function formatTime(iso) {
+      try {
+        return new Date(iso).toLocaleString("ar-EG", {
           day: "2-digit",
           month: "short",
           hour: "2-digit",
           minute: "2-digit"
         });
       } catch (_) {
-        return "الآن";
+        return "";
       }
     }
 
-    function escapeHtml(str = "") {
-      return String(str)
+    function escapeHtml(str) {
+      return String(str || "")
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
     }
 
-    function escapeAttr(str = "") {
-      return String(str).replace(/"/g, "&quot;");
-    }
-
-    function showToast(msg, type = "success") {
-      const container = document.getElementById("toast-container");
-      const el = document.createElement("div");
-      const styles = type === "error"
-        ? "bg-rose-700 text-white border-rose-500"
-        : "bg-slate-900 text-white border-teal-400";
-      el.className = `px-4 py-3 rounded-xl border text-xs sm:text-sm font-bold shadow-xl transition-opacity duration-300 ${styles}`;
-      el.textContent = msg;
-      container.appendChild(el);
-      setTimeout(() => {
-        el.style.opacity = "0";
-        setTimeout(() => el.remove(), 300);
-      }, 2800);
-    }
-
-    function loadDeletedIds() {
-      try {
-        const raw = localStorage.getItem(DELETED_ITEMS_KEY);
-        const arr = JSON.parse(raw || "[]");
-        return Array.isArray(arr) ? arr.map(String) : [];
-      } catch (_) {
-        return [];
-      }
-    }
-
-    function saveDeletedIds(ids) {
-      try {
-        const uniqueIds = Array.from(new Set(ids.map(String)));
-        localStorage.setItem(DELETED_ITEMS_KEY, JSON.stringify(uniqueIds));
-        return uniqueIds;
-      } catch (_) {
-        return ids;
-      }
-    }
-
-    function addDeletedItemId(id) {
-      if (!id) return;
-      const current = loadDeletedIds();
-      const updated = saveDeletedIds([...current, String(id)]);
-      state.deletedItemIds = updated;
-    }
-
-    function removeDeletedItemId(id) {
-      if (!id) return;
-      const current = loadDeletedIds();
-      const updated = saveDeletedIds(current.filter((x) => String(x) !== String(id)));
-      state.deletedItemIds = updated;
-    }
-
-    function filterDeletedItems(items, deletedIds = state.deletedItemIds) {
-      const deletedSet = new Set((deletedIds || []).map(String));
-      return (Array.isArray(items) ? items : []).filter((item) => item && !deletedSet.has(String(item.id)));
-    }
-
-    // حالة التطبيق
-    const initialDeletedIds = loadDeletedIds();
-    let state = {
-      items: filterDeletedItems(loadLocalItems(), initialDeletedIds),
-      scans: loadLocalScans(),
-      deletedItemIds: initialDeletedIds,
-      search: "",
-      selectedCategory: "الكل",
-      firebaseConnected: false
-    };
-
-    function loadLocalItems() {
-      try {
-        const raw = localStorage.getItem(LOCAL_ITEMS_KEY);
-        if (!raw) return structuredClone(DEFAULT_ITEMS);
-        const arr = JSON.parse(raw);
-        return Array.isArray(arr) && arr.length > 0 ? arr : structuredClone(DEFAULT_ITEMS);
-      } catch (_) {
-        return structuredClone(DEFAULT_ITEMS);
-      }
-    }
-
-    function saveLocalItems(items) {
-      try {
-        localStorage.setItem(LOCAL_ITEMS_KEY, JSON.stringify(filterDeletedItems(items)));
-      } catch (_) {}
-    }
-
-    function setItems(nextItems) {
-      const cleaned = filterDeletedItems(nextItems);
-      state.items = cleaned;
-      saveLocalItems(cleaned);
-      renderAll();
-      return cleaned;
-    }
-    }
-
-    function saveLocalItems(items) {
-      try {
-        localStorage.setItem(LOCAL_ITEMS_KEY, JSON.stringify(items));
-      } catch (_) {}
-    }
-
-    function loadLocalScans() {
-      try {
-        const raw = localStorage.getItem(LOCAL_SCANS_KEY);
-        const arr = JSON.parse(raw || "[]");
-        return Array.isArray(arr) ? arr : [];
-      } catch (_) {
-        return [];
-      }
-    }
-
-    function saveLocalScans(scans) {
-      try {
-        localStorage.setItem(LOCAL_SCANS_KEY, JSON.stringify(scans));
-      } catch (_) {}
-    }
-
-    function setDbBadge(connected, labelText) {
-      const badge = document.getElementById("db-status-badge");
-      if (connected) {
-        badge.className = "text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 font-bold";
-        badge.textContent = labelText || "متصل بقاعدة بيانات الفرع";
-      } else {
-        badge.className = "text-[11px] px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30 font-bold";
-        badge.textContent = labelText || "وضع محلي / تحقق من قواعد Firebase";
-      }
-    }
-
-    /**
-     * حفظ قائمة الأصناف في Firebase Realtime Database مع نسخ احتياطي محلي فوري
-     */
-    async function persistItems(nextItems) {
-      const cleanedItems = setItems(nextItems);
-
-      try {
-        await set(itemsDbRef, cleanedItems);
-        setDbBadge(true, "متصل بقاعدة بيانات الفرع");
-      } catch (err) {
-        console.warn("Firebase write fallback:", err);
-        setDbBadge(false, "وضع محلي / تحقق من قواعد Firebase");
-      }
-    }
-
-    /**
-     * حذف منتج نهائيًا وتحديث الحالة المحلية فورًا وتزامنه مع Firebase بدون تعليق
-     */
-    async function deleteItemById(id) {
-      if (!id) return;
-      const targetId = String(id);
-      addDeletedItemId(targetId);
-
-      const remainingItems = state.items.filter((it) => String(it.id) !== targetId);
-      setItems(remainingItems);
-      showToast("تم حذف الصنف بنجاح");
-
-      try {
-        const currentIndex = Array.isArray(state.items)
-          ? remainingItems.findIndex((it) => String(it.id) === targetId)
-          : -1;
-
-        if (currentIndex >= 0) {
-          await remove(ref(db, `auf_inventory/items/${currentIndex}`));
-        }
-        await set(itemsDbRef, remainingItems);
-        setDbBadge(true, "متصل بقاعدة بيانات الفرع");
-      } catch (err) {
-        console.warn("Firebase delete fallback:", err);
-        setDbBadge(false, "وضع محلي / تم الحذف محليًا");
-      }
-    }
-
-    /**
-     * تسجيل جلسة تصوير ورقة الجرد في Firebase و محليًا
-     */
-    async function persistScanSession(sessionObj) {
-      const updatedScans = [sessionObj, ...state.scans].slice(0, 25);
-      state.scans = updatedScans;
-      saveLocalScans(updatedScans);
-      renderScans();
-
-      try {
-        await set(scansDbRef, updatedScans);
-      } catch (err) {
-        console.warn("Scan log fallback:", err);
-      }
-    }
-
-    // الاستماع الحي للتحديثات من Firebase Realtime Database
-    onValue(
-      itemsDbRef,
-      (snapshot) => {
-        if (snapshot.exists()) {
-          const val = snapshot.val();
-          const list = Array.isArray(val) ? val : Object.values(val || {});
-          const filteredList = filterDeletedItems(list);
-          state.items = filteredList;
-          saveLocalItems(filteredList);
-        } else {
-          state.items = filterDeletedItems(state.items);
-        }
-        state.firebaseConnected = true;
-        setDbBadge(true, "متصل بقاعدة بيانات الفرع");
-        renderAll();
-      },
-      (error) => {
-        console.warn("Firebase read fallback:", error);
-        state.firebaseConnected = false;
-        setDbBadge(false, "وضع محلي / تحقق من قواعد Firebase");
-        renderAll();
-      }
-    );
-
-    onValue(
-      scansDbRef,
-      (snapshot) => {
-        if (snapshot.exists()) {
-          const val = snapshot.val();
-          const list = Array.isArray(val) ? val : Object.values(val || {});
-          state.scans = list;
-          saveLocalScans(list);
-          renderScans();
-        }
-      },
-      () => {}
-    );
-
-    // عرض الواجهة بالكامل
     function renderAll() {
-      renderKpis();
+      renderSummary();
       renderCategories();
-      renderItemsGrid();
+      renderItems();
       renderScans();
-      populateScanSelect();
     }
 
-    function renderKpis() {
-      let totalOpening = 0;
-      let totalSold = 0;
-      let totalRemaining = 0;
-
-      for (const item of state.items) {
-        const opening = parseQty(item.opening, 0);
-        const sold = parseQty(item.sold, 0);
-        totalOpening += opening;
-        totalSold += sold;
-        totalRemaining += Math.max(0, opening - sold);
-      }
-
-      document.getElementById("kpi-items-count").textContent = state.items.length.toLocaleString("en-US");
-      document.getElementById("kpi-opening-total").textContent = totalOpening.toLocaleString("en-US");
-      document.getElementById("kpi-sold-total").textContent = totalSold.toLocaleString("en-US");
-      document.getElementById("kpi-remaining-total").textContent = totalRemaining.toLocaleString("en-US");
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.remove("hidden");
+      el.classList.add("flex");
     }
 
-    function renderCategories() {
-      const container = document.getElementById("category-filters");
-      const cats = new Set(["الكل"]);
-      for (const item of state.items) {
-        if (item.category) cats.add(String(item.category).trim());
-      }
-
-      container.innerHTML = "";
-      cats.forEach((cat) => {
-        const active = state.selectedCategory === cat;
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = active
-          ? "px-4 py-1.5 rounded-full bg-slate-900 text-white text-xs font-extrabold shrink-0 shadow"
-          : "px-4 py-1.5 rounded-full bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold shrink-0 transition";
-        btn.textContent = cat;
-        btn.addEventListener("click", () => {
-          state.selectedCategory = cat;
-          renderAll();
-        });
-        container.appendChild(btn);
-      });
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.add("hidden");
+      el.classList.remove("flex");
     }
 
-    function renderItemsGrid() {
-      const q = normalizeDigits(state.search).trim().toLowerCase();
-      const filtered = state.items.filter((item) => {
-        const matchesCat = state.selectedCategory === "الكل" || (item.category || "عام") === state.selectedCategory;
-        if (!matchesCat) return false;
-        if (!q) return true;
-        const rem = computeRemaining(item);
-        const hay = `${item.name} ${item.category} ${item.opening} ${item.sold} ${rem}`.toLowerCase();
-        return normalizeDigits(hay).includes(q);
-      });
-
-      document.getElementById("visible-items-label").textContent = `${filtered.length} صنف معروض`;
-
-      const grid = document.getElementById("items-grid");
-      grid.innerHTML = "";
-
-      if (filtered.length === 0) {
-        grid.innerHTML = `
-          <div class="col-span-full bg-white rounded-2xl p-8 text-center border border-slate-200">
-            <p class="text-sm font-bold text-slate-600">لا توجد أصناف مطابقة للبحث أو التصنيف المحدد.</p>
-          </div>
-        `;
-        return;
-      }
-
-      for (const item of filtered) {
-        const opening = parseQty(item.opening, 0);
-        const sold = parseQty(item.sold, 0);
-        const remaining = Math.max(0, opening - sold);
-        const isLow = remaining <= 50;
-
-        const card = document.createElement("article");
-        card.className = "bg-white rounded-2xl p-4 shadow-sm border border-slate-200/90 space-y-3.5";
-
-        card.innerHTML = `
-          <div class="flex items-start justify-between gap-2">
-            <div class="min-w-0">
-              <span class="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 mb-1">
-                ${escapeHtml(item.category || "عام")}
-              </span>
-              <h3 class="text-base sm:text-lg font-extrabold text-slate-900 truncate">${escapeHtml(item.name)}</h3>
-              <p class="text-[11px] text-slate-400 font-semibold mt-0.5">آخر تحديث: ${escapeHtml(item.updatedAt || "الآن")}</p>
-            </div>
-            <div class="text-left shrink-0">
-              <span class="block text-[11px] font-bold text-slate-500">المتبقي</span>
-              <span class="text-2xl font-extrabold ${isLow ? "text-rose-600" : "text-teal-700"}">
-                ${remaining.toLocaleString("en-US")}
-              </span>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-3 gap-2 bg-slate-50 rounded-xl p-2.5 border border-slate-100 text-center">
-            <div>
-              <span class="block text-[11px] text-slate-500 font-semibold">الرصيد الكلي</span>
-              <span class="text-sm font-extrabold text-slate-800">${opening.toLocaleString("en-US")}</span>
-            </div>
-            <div>
-              <span class="block text-[11px] text-slate-500 font-semibold">المباع</span>
-              <span class="text-sm font-extrabold text-amber-600">${sold.toLocaleString("en-US")}</span>
-            </div>
-            <div>
-              <span class="block text-[11px] text-slate-500 font-semibold">الحالة</span>
-              <span class="text-xs font-extrabold ${isLow ? "text-rose-600" : "text-emerald-700"}">
-                ${isLow ? "منخفض" : "متوفر"}
-              </span>
-            </div>
-          </div>
-
-          <!-- خصم مباع سريع (يقبل ٤٠٠ أو 400) -->
-          <div class="flex items-center gap-2">
-            <input
-              type="text"
-              data-deduct-input="${escapeAttr(item.id)}"
-              placeholder="مباع جديد (مثال: ٤٠٠ أو 400)"
-              class="flex-1 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-teal-500 focus:outline-none px-3 py-2 text-xs sm:text-sm font-bold"
-            />
-            <button
-              type="button"
-              data-deduct-btn="${escapeAttr(item.id)}"
-              class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-extrabold shrink-0 transition"
-            >
-              خصم مباع
-            </button>
-          </div>
-
-          <!-- أزرار تعديل وحذف -->
-          <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-100">
-            <button
-              type="button"
-              data-edit-btn="${escapeAttr(item.id)}"
-              class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition"
-            >
-              تعديل الرصيد / المباع
-            </button>
-            <button
-              type="button"
-              data-delete-btn="${escapeAttr(item.id)}"
-              class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition"
-            >
-              حذف
-            </button>
-          </div>
-        `;
-
-        grid.appendChild(card);
-      }
-
-      // ربط الأحداث
-      grid.querySelectorAll("[data-deduct-btn]").forEach((btn) => {
-        btn.addEventListener("click", async () => {
-          const id = btn.getAttribute("data-deduct-btn");
-          const input = grid.querySelector(`[data-deduct-input="${CSS.escape(id)}"]`);
-          const delta = parseQty(input?.value || "", 0);
-          if (delta <= 0) {
-            showToast("أدخل كمية صحيحة (عربي أو إنجليزي) مثل ٤٠٠ أو 400", "error");
-            return;
-          }
-          const next = state.items.map((it) => {
-            if (it.id !== id) return it;
-            return {
-              ...it,
-              sold: parseQty(it.sold, 0) + delta,
-              updatedAt: formatTimeNow()
-            };
-          });
-          await persistItems(next);
-          showToast(`تم خصم مباع (${delta}) — الرصيد محدّث`);
-        });
-      });
-
-      grid.querySelectorAll("[data-edit-btn]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const id = btn.getAttribute("data-edit-btn");
-          const target = state.items.find((it) => it.id === id);
-          if (!target) return;
-          document.getElementById("edit-item-id").value = target.id;
-          document.getElementById("edit-modal-title").textContent = `تعديل: ${target.name}`;
-          document.getElementById("edit-opening").value = String(parseQty(target.opening, 0));
-          document.getElementById("edit-sold").value = String(parseQty(target.sold, 0));
-          document.getElementById("edit-item-modal").classList.remove("hidden");
-        });
-      });
-
-      grid.querySelectorAll("[data-delete-btn]").forEach((btn) => {
-        btn.addEventListener("click", async () => {
-          const id = btn.getAttribute("data-delete-btn");
-          await deleteItemById(id);
-        });
-      });
+    function updateRemainingPreview() {
+      const opening = parseQty(document.getElementById("itemOpeningInput").value, 0);
+      const sold = parseQty(document.getElementById("itemSoldInput").value, 0);
+      document.getElementById("previewRemaining").textContent = Math.max(0, opening - sold).toLocaleString("en-US");
     }
 
-    function renderScans() {
-      const list = document.getElementById("scans-list");
-      const countLabel = document.getElementById("scans-count-label");
-      countLabel.textContent = `${state.scans.length} جلسة`;
+    function openItemModalForEdit(itemId = null) {
+      const form = document.getElementById("itemForm");
+      form.reset();
 
-      if (!state.scans.length) {
-        list.innerHTML = `<p class="text-slate-400">لا توجد جلسات تصوير مسجلة بعد.</p>`;
-        return;
+      if (itemId) {
+        const found = state.items.find(x => String(x.id) === String(itemId));
+        if (!found) return;
+        document.getElementById("itemModalTitle").textContent = "تعديل بيانات الصنف";
+        document.getElementById("editItemId").value = found.id;
+        document.getElementById("itemNameInput").value = found.name;
+        document.getElementById("itemCategoryInput").value = found.category;
+        document.getElementById("itemOpeningInput").value = String(found.opening_qty);
+        document.getElementById("itemSoldInput").value = String(found.sold_qty);
+      } else {
+        document.getElementById("itemModalTitle").textContent = "إضافة صنف جديد";
+        document.getElementById("editItemId").value = "";
+        document.getElementById("itemCategoryInput").value = "سماعات وإيربودز";
+        document.getElementById("itemOpeningInput").value = "1000";
+        document.getElementById("itemSoldInput").value = "0";
       }
 
-      list.innerHTML = state.scans
-        .slice(0, 8)
-        .map((sc) => `
-          <div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2">
-            <div class="min-w-0">
-              <p class="font-extrabold text-slate-800 truncate">${escapeHtml(sc.itemName || "صنف")} — كمية: ${parseQty(sc.normalizedQty, 0)}</p>
-              <p class="text-[11px] text-slate-500 truncate">${escapeHtml(sc.note || "تحديث من ورقة جرد")}</p>
-            </div>
-            <span class="text-[11px] text-slate-400 font-semibold shrink-0">${escapeHtml(sc.time || "الآن")}</span>
-          </div>
-        `)
-        .join("");
+      updateRemainingPreview();
+      openModal("itemModal");
+      setTimeout(() => document.getElementById("itemNameInput")?.focus(), 50);
     }
 
-    function populateScanSelect() {
-      const select = document.getElementById("scan-target-item");
-      const current = select.value;
-      select.innerHTML = state.items
-        .map((it) => `<option value="${escapeAttr(it.id)}">${escapeHtml(it.name)} (المتبقي: ${computeRemaining(it)})</option>`)
-        .join("");
-      if (current && state.items.some((it) => it.id === current)) {
-        select.value = current;
-      }
-    }
-
-    // البحث
-    document.getElementById("search-input").addEventListener("input", (e) => {
-      state.search = e.target.value;
-      renderItemsGrid();
-    });
-
-    // تهيئة بيانات البداية
-    document.getElementById("btn-seed-defaults").addEventListener("click", async () => {
-      saveDeletedIds([]);
-      state.deletedItemIds = [];
-      const seeded = structuredClone(DEFAULT_ITEMS).map((d) => ({ ...d, updatedAt: formatTimeNow() }));
-      await persistItems(seeded);
-      showToast("تمت تهيئة بيانات البداية في قاعدة البيانات");
-    });
-
-    // إضافة صنف جديد
-    const addModal = document.getElementById("add-item-modal");
-    document.getElementById("btn-open-add-item").addEventListener("click", () => addModal.classList.remove("hidden"));
-    document.getElementById("btn-close-add-item").addEventListener("click", () => addModal.classList.add("hidden"));
-    document.getElementById("btn-cancel-add-item").addEventListener("click", () => addModal.classList.add("hidden"));
-
-    document.getElementById("add-item-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const name = document.getElementById("add-name").value.trim();
-      const category = document.getElementById("add-category").value.trim() || "عام";
-      const opening = parseQty(document.getElementById("add-opening").value, 0);
-      const sold = parseQty(document.getElementById("add-sold").value, 0);
-
-      if (!name) {
-        showToast("يرجى إدخال اسم الصنف", "error");
-        return;
-      }
-
-      const newItem = {
-        id: `item-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        name,
-        category,
-        opening,
-        sold,
-        updatedAt: formatTimeNow()
-      };
-
-      await persistItems([newItem, ...state.items]);
-      e.target.reset();
-      addModal.classList.add("hidden");
-      showToast(`تمت إضافة "${name}" بنجاح`);
-    });
-
-    // تعديل صنف يدويًا
-    const editModal = document.getElementById("edit-item-modal");
-    document.getElementById("btn-close-edit-item").addEventListener("click", () => editModal.classList.add("hidden"));
-    document.getElementById("btn-cancel-edit-item").addEventListener("click", () => editModal.classList.add("hidden"));
-
-    document.getElementById("edit-item-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const id = document.getElementById("edit-item-id").value;
-      const opening = parseQty(document.getElementById("edit-opening").value, 0);
-      const sold = parseQty(document.getElementById("edit-sold").value, 0);
-
-      const next = state.items.map((it) => {
-        if (it.id !== id) return it;
-        return { ...it, opening, sold, updatedAt: formatTimeNow() };
-      });
-
-      await persistItems(next);
-      editModal.classList.add("hidden");
-      showToast("تم حفظ تعديل الرصيد والمباع");
-    });
-
-    // تصوير / رفع ورقة الجرد + OCR
-    const scanModal = document.getElementById("scan-modal");
-    document.getElementById("btn-open-scan").addEventListener("click", () => {
-      populateScanSelect();
-      scanModal.classList.remove("hidden");
-    });
-    document.getElementById("btn-close-scan").addEventListener("click", () => scanModal.classList.add("hidden"));
-    document.getElementById("btn-cancel-scan").addEventListener("click", () => scanModal.classList.add("hidden"));
-
-    const scanQtyField = document.getElementById("scan-qty-field");
-    const scanQtyNorm = document.getElementById("scan-qty-normalized");
-
-    scanQtyField.addEventListener("input", () => {
-      scanQtyNorm.textContent = `الرقم الموحد: ${parseQty(scanQtyField.value, 0)}`;
-    });
-
-    async function runOcr(imgSrc) {
-      const statusEl = document.getElementById("scan-ocr-status");
-      const rawBox = document.getElementById("scan-ocr-raw-box");
-      const rawTextEl = document.getElementById("scan-ocr-raw-text");
-
-      statusEl.textContent = "جاري قراءة النص والأرقام من ورقة الجرد...";
-      rawBox.classList.remove("hidden");
-      rawTextEl.textContent = "...";
-
-      try {
-        if (!window.Tesseract) {
-          statusEl.textContent = "مكتبة OCR غير متاحة حاليًا، اكتب الرقم عربي أو إنجليزي في الحقل بالأسفل.";
-          rawTextEl.textContent = "";
-          return;
-        }
-        const res = await window.Tesseract.recognize(imgSrc, "ara+eng");
-        const text = (res?.data?.text || "").trim();
-        rawTextEl.textContent = text || "لم يتم التقاط نص واضح، يمكنك كتابة الرقم مباشرة.";
-        statusEl.textContent = "اكتملت القراءة — راجع الرقم وأكّد التحديث";
-
-        const normalized = normalizeDigits(text);
-        const match = normalized.match(/\d+/);
-        if (match) {
-          const parsed = parseInt(match[0], 10);
-          scanQtyField.value = String(parsed);
-          scanQtyNorm.textContent = `الرقم الموحد: ${parsed}`;
-        }
-      } catch (err) {
-        console.warn("OCR error:", err);
-        statusEl.textContent = "تعذر القراءة تلقائيًا، أدخل الرقم عربي أو إنجليزي يدويًا.";
-      }
-    }
-
-    document.getElementById("scan-photo-input").addEventListener("change", (e) => {
-      const file = e.target.files?.[0];
+    async function handleScanFileSelected(file) {
       if (!file) return;
       const reader = new FileReader();
       reader.onload = async (ev) => {
-        document.getElementById("scan-preview-img").src = ev.target.result;
-        document.getElementById("scan-preview-box").classList.remove("hidden");
-        await runOcr(ev.target.result);
+        const dataUrl = ev.target.result;
+        state.currentScanDataUrl = dataUrl;
+        document.getElementById("scanPreviewImg").src = dataUrl;
+        document.getElementById("ocrRawText").value = "";
+        document.getElementById("scanQtyInput").value = "";
+
+        const select = document.getElementById("scanItemSelect");
+        if (state.items.length === 0) {
+          select.innerHTML = `<option value="">لا توجد أصناف — أضف صنف أولاً</option>`;
+        } else {
+          select.innerHTML = state.items
+            .map(it => `<option value="${escapeHtml(it.id)}">${escapeHtml(it.name)} (المتبقي: ${it.remaining_qty})</option>`)
+            .join("");
+        }
+
+        const statusEl = document.getElementById("ocrStatusText");
+        statusEl.textContent = "جاري قراءة النص والأرقام من الصورة...";
+        openModal("scanModal");
+
+        try {
+          if (window.Tesseract && typeof window.Tesseract.recognize === "function") {
+            const result = await window.Tesseract.recognize(dataUrl, "eng+ara");
+            const rawText = (result?.data?.text || "").trim();
+            document.getElementById("ocrRawText").value = rawText;
+
+            const normalized = normalizeDigits(rawText);
+            const matches = normalized.match(/\d+/g);
+            if (matches && matches.length > 0) {
+              const bestNum = matches.reduce((a, b) => (Number(b) > Number(a) ? b : a), matches[0]);
+              document.getElementById("scanQtyInput").value = bestNum;
+              statusEl.textContent = `تم استخراج الرقم (${bestNum}) — راجع البيانات ثم اضغط تأكيد.`;
+            } else {
+              statusEl.textContent = "تم فتح الصورة — اكتب الرقم الظاهر في الورقة (عربي أو إنجليزي).";
+            }
+          } else {
+            statusEl.textContent = "اكتب الرقم الظاهر في الورقة (عربي أو إنجليزي) ثم اضغط تأكيد.";
+          }
+        } catch (_) {
+          statusEl.textContent = "تعذرت القراءة التلقائية — أدخل الرقم يدويًا (عربي أو إنجليزي).";
+        }
       };
       reader.readAsDataURL(file);
-    });
+    }
 
-    document.getElementById("btn-re-ocr").addEventListener("click", async () => {
-      const src = document.getElementById("scan-preview-img").src;
-      if (src) await runOcr(src);
-    });
+    // Event Delegation مركزية لضمان استجابة فورية لأي ضغطة
+    document.addEventListener("click", async (e) => {
+      const target = e.target;
+      if (!(target instanceof Element)) return;
 
-    document.getElementById("scan-confirm-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const itemId = document.getElementById("scan-target-item").value;
-      const mode = document.getElementById("scan-mode-select").value;
-      const qty = parseQty(scanQtyField.value, 0);
-      const note = document.getElementById("scan-note-field").value.trim() || "تحديث من صورة ورقة جرد";
-
-      const target = state.items.find((it) => it.id === itemId);
-      if (!target) {
-        showToast("اختر صنفًا صحيحًا", "error");
+      const closeBtn = target.closest("[data-close-modal]");
+      if (closeBtn) {
+        closeModal(closeBtn.getAttribute("data-close-modal"));
         return;
       }
 
-      const nextItems = state.items.map((it) => {
-        if (it.id !== itemId) return it;
-        const opening = parseQty(it.opening, 0);
-        const currentSold = parseQty(it.sold, 0);
-        let nextSold = currentSold;
+      if (target.id === "itemModal" || target.id === "scanModal") {
+        closeModal(target.id);
+        return;
+      }
 
-        if (mode === "add_sold") {
-          nextSold = currentSold + qty;
-        } else if (mode === "set_sold") {
-          nextSold = qty;
-        } else if (mode === "set_remaining") {
-          nextSold = Math.max(0, opening - qty);
+      if (target.closest("#openAddModalBtn") || target.closest("#quickAddBtn")) {
+        openItemModalForEdit(null);
+        return;
+      }
+
+      const catBtn = target.closest("[data-category]");
+      if (catBtn) {
+        state.activeCategory = catBtn.getAttribute("data-category") || "الكل";
+        renderAll();
+        return;
+      }
+
+      const editBtn = target.closest("[data-edit-id]");
+      if (editBtn) {
+        e.stopPropagation();
+        openItemModalForEdit(editBtn.getAttribute("data-edit-id"));
+        return;
+      }
+
+      const delBtn = target.closest("[data-delete-id]");
+      if (delBtn) {
+        e.stopPropagation();
+        const id = delBtn.getAttribute("data-delete-id");
+        if (id) {
+          await deleteItemEverywhere(id);
         }
+        return;
+      }
 
-        return {
-          ...it,
-          sold: nextSold,
-          updatedAt: formatTimeNow()
-        };
-      });
+      const sellBtn = target.closest("[data-quick-sell-id]");
+      if (sellBtn) {
+        e.stopPropagation();
+        const id = sellBtn.getAttribute("data-quick-sell-id");
+        const found = state.items.find(x => String(x.id) === String(id));
+        if (found) {
+          await persistItemToCloud({
+            ...found,
+            sold_qty: found.sold_qty + 1,
+            last_updated: new Date().toISOString()
+          });
+          showToast(`تم تسجيل بيع 1 من ${found.name}`);
+        }
+        return;
+      }
 
-      await persistItems(nextItems);
-      await persistScanSession({
-        id: `scan-${Date.now()}`,
-        itemId,
-        itemName: target.name,
-        mode,
-        normalizedQty: qty,
-        note,
-        time: formatTimeNow()
-      });
-
-      scanQtyField.value = "";
-      scanQtyNorm.textContent = "الرقم الموحد: 0";
-      document.getElementById("scan-note-field").value = "";
-      scanModal.classList.add("hidden");
-      showToast(`تم تحديث "${target.name}" وتسجيل جلسة الجرد`);
+      const card = target.closest("[data-item-card]");
+      if (card && !target.closest("[data-stop-card='true']")) {
+        openItemModalForEdit(card.getAttribute("data-item-card"));
+      }
     });
 
-    // تشغيل العرض الأولي
-    renderAll();
+    document.addEventListener("input", (e) => {
+      const target = e.target;
+      if (!(target instanceof Element)) return;
+
+      if (target.id === "searchInput") {
+        state.search = target.value || "";
+        renderItems();
+      } else if (target.id === "itemOpeningInput" || target.id === "itemSoldInput") {
+        updateRemainingPreview();
+      }
+    });
+
+    document.addEventListener("change", async (e) => {
+      const target = e.target;
+      if (target instanceof HTMLInputElement && target.id === "scanFileInput") {
+        const file = target.files && target.files[0];
+        await handleScanFileSelected(file);
+        target.value = "";
+      }
+    });
+
+    document.addEventListener("submit", async (e) => {
+      const form = e.target;
+      if (!(form instanceof HTMLFormElement)) return;
+
+      if (form.id === "itemForm") {
+        e.preventDefault();
+        const editId = document.getElementById("editItemId").value.trim();
+        const name = document.getElementById("itemNameInput").value.trim();
+        const category = document.getElementById("itemCategoryInput").value.trim() || "عام";
+        const opening = parseQty(document.getElementById("itemOpeningInput").value, 0);
+        const sold = parseQty(document.getElementById("itemSoldInput").value, 0);
+
+        if (!name) {
+          showToast("اكتب اسم الصنف أولاً");
+          return;
+        }
+
+        const id = editId || ("item_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6));
+        await persistItemToCloud({
+          id,
+          name,
+          category,
+          opening_qty: opening,
+          sold_qty: sold,
+          last_updated: new Date().toISOString()
+        });
+
+        closeModal("itemModal");
+        showToast(editId ? "تم تحديث الصنف" : "تم إضافة الصنف");
+      } else if (form.id === "scanConfirmForm") {
+        e.preventDefault();
+        const selectedId = document.getElementById("scanItemSelect").value;
+        const mode = document.getElementById("scanUpdateMode").value;
+        const qty = parseQty(document.getElementById("scanQtyInput").value, 0);
+        const rawText = document.getElementById("ocrRawText").value.trim();
+
+        const targetItem = state.items.find(x => String(x.id) === String(selectedId));
+        if (!targetItem) {
+          showToast("اختر صنفًا لتحديث رصيده");
+          return;
+        }
+
+        let newSold = targetItem.sold_qty;
+        let modeLabel = "تحديث المباع";
+
+        if (mode === "set_sold") {
+          newSold = qty;
+          modeLabel = "تحديث إجمالي المباع";
+        } else if (mode === "add_sold") {
+          newSold = targetItem.sold_qty + qty;
+          modeLabel = "إضافة مبيعات";
+        } else if (mode === "set_remaining") {
+          newSold = Math.max(0, targetItem.opening_qty - qty);
+          modeLabel = "تعيين المتبقي الفعلي";
+        }
+
+        await persistItemToCloud({
+          ...targetItem,
+          sold_qty: newSold,
+          last_updated: new Date().toISOString()
+        });
+
+        await persistScanRecord({
+          id: "scan_" + Date.now(),
+          itemId: targetItem.id,
+          itemName: targetItem.name,
+          modeLabel,
+          qty,
+          rawText,
+          createdAt: new Date().toISOString()
+        });
+
+        closeModal("scanModal");
+        showToast(`تم تحديث ${targetItem.name}`);
+      }
+    });
+
+    loadInitialState();
+    if (window.aufFirebase && window.aufFirebase.ready) {
+      bindFirebaseListeners();
+    } else {
+      window.addEventListener("auf-firebase-ready", bindFirebaseListeners, { once: true });
+    }
   </script>
 </body>
 </html>
