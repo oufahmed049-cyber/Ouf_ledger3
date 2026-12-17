@@ -14,6 +14,7 @@
   <link id="manifestLink" rel="manifest" href="" />
 
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
     import { getDatabase, ref, set, remove, onValue } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
@@ -179,37 +180,18 @@
     </div>
   </div>
 
-  <!-- مودال مراجعة ورقة الجرد بالرؤية الذكية -->
+  <!-- مودال مراجعة ورقة الجرد: الأصناف والعدد مع كوبي وبيست -->
   <div id="scanModal" class="fixed inset-0 z-50 hidden bg-slate-950/60 items-center justify-center p-4">
     <div class="bg-white w-full max-w-lg rounded-2xl p-5 shadow-xl space-y-4 max-h-[92vh] overflow-y-auto">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-        <h3 class="text-base font-extrabold text-slate-900">مراجعة ورقة الجرد (الرؤية الذكية)</h3>
+        <h3 class="text-base font-extrabold text-slate-900">مراجعة ورقة الجرد</h3>
         <button type="button" data-close-modal="scanModal" class="text-slate-400 hover:text-slate-700 font-bold text-lg px-2 cursor-pointer">✕</button>
-      </div>
-
-      <!-- إعداد مفتاح خدمة الرؤية الذكية -->
-      <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-2">
-        <div class="flex items-center justify-between gap-2">
-          <label for="visionApiKeyInput" class="text-[11px] font-extrabold text-slate-800">
-            مفتاح خدمة الرؤية الذكية (Vision AI Key)
-          </label>
-          <button type="button" id="saveVisionKeyBtn"
-            class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold cursor-pointer">
-            حفظ المفتاح
-          </button>
-        </div>
-        <input id="visionApiKeyInput" type="password" placeholder="الصق مفتاح الخدمة هنا..."
-          class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs" />
-        <button type="button" id="rerunVisionBtn"
-          class="w-full rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 font-extrabold py-1.5 text-xs cursor-pointer">
-          قراءة الصورة بالرؤية الذكية الآن
-        </button>
       </div>
 
       <img id="scanPreviewImg" src="" alt="صورة ورقة الجرد" class="w-full max-h-40 object-contain rounded-xl border border-slate-200 bg-slate-50" />
 
       <div id="ocrStatusText" class="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-2.5">
-        جاري تجهيز الصورة...
+        جاري قراءة الأسامي والعدد...
       </div>
 
       <form id="scanConfirmForm" class="space-y-3">
@@ -223,6 +205,7 @@
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <!-- عمود الصنف -->
           <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-1.5">
             <div class="flex items-center justify-between gap-1">
               <label for="sheetNamesBox" class="text-xs font-extrabold text-slate-800">الصنف</label>
@@ -241,6 +224,7 @@
               class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold text-slate-900 leading-relaxed"></textarea>
           </div>
 
+          <!-- عمود العدد -->
           <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-1.5">
             <div class="flex items-center justify-between gap-1">
               <label for="sheetCountsBox" class="text-xs font-extrabold text-slate-800">العدد</label>
@@ -279,8 +263,6 @@
   <script>
     const LOCAL_ITEMS_KEY = "auf_inventory_items_v1";
     const DELETED_IDS_KEY = "auf_deleted_item_ids_v1";
-    const VISION_KEY_STORAGE = "auf_vision_ai_key_v1";
-    const VISION_MODEL_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
 
     const DEFAULT_ITEMS = [
       {
@@ -407,109 +389,48 @@
       };
     }
 
-    function getSavedVisionKey() {
-      try {
-        return (localStorage.getItem(VISION_KEY_STORAGE) || "").trim();
-      } catch (_) {
-        return "";
-      }
-    }
-
-    function saveVisionKey(keyVal) {
-      const trimmed = String(keyVal || "").trim();
-      try {
-        localStorage.setItem(VISION_KEY_STORAGE, trimmed);
-      } catch (_) {}
-      return trimmed;
-    }
-
-    function loadVisionKeyToInput() {
-      const input = document.getElementById("visionApiKeyInput");
-      if (input) {
-        input.value = getSavedVisionKey();
-      }
-    }
-
-    // استدعاء خدمة الرؤية الذكية واستخراج أسامي الأصناف والأعداد فقط
-    async function recognizeSheetWithVisionAI(dataUrl) {
-      const inputEl = document.getElementById("visionApiKeyInput");
-      const apiKey = (inputEl?.value || getSavedVisionKey() || "").trim();
-      if (apiKey) {
-        saveVisionKey(apiKey);
-      }
-
-      if (!apiKey) {
-        return {
-          ok: false,
-          message: "اكتب مفتاح خدمة الرؤية الذكية أولاً واضغط حفظ المفتاح، أو اكتب/الصق الأسامي والعدد مباشرة."
-        };
-      }
-
-      const match = String(dataUrl || "").match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
-      if (!match) {
-        return {
-          ok: false,
-          message: "تعذر تجهيز الصورة — أعد اختيار الصورة أو أدخل الأسامي والعدد يدويًا."
-        };
-      }
-
-      const mimeType = match[1];
-      const base64Data = match[2];
-
-      const prompt = [
-        "أنت مساعد استخراج بيانات جرد مخزن من الصور (بما في ذلك خط اليد والعربي والإنجليزي).",
-        "استخرج من الصورة فقط أسامي الأصناف والأعداد المقابلة لكل صنف.",
-        "تجاهل تمامًا أي شخابيط أو رموز أو أرقام صفحات أو تواريخ أو كلام غير مرتبط بصنف وعدد.",
-        "أعد النتيجة كـ JSON فقط بالصيغة التالية بدون أي شرح إضافي:",
-        '{"items":[{"name":"اسم الصنف","qty":1000}]}'
-      ].join("\n");
-
-      const response = await fetch(`${VISION_MODEL_URL}?key=${encodeURIComponent(apiKey)}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [
-                { text: prompt },
-                { inline_data: { mime_type: mimeType, data: base64Data } }
-              ]
-            }
-          ],
-          generationConfig: {
-            temperature: 0.1,
-            responseMimeType: "application/json"
-          }
-        })
-      });
-
-      if (!response.ok) {
-        const errText = await response.text().catch(() => "");
-        throw new Error(errText || `HTTP ${response.status}`);
-      }
-
-      const data = await response.json();
-      const rawReply = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-      const cleanJsonText = rawReply.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
-      const parsed = JSON.parse(cleanJsonText);
-
-      const list = Array.isArray(parsed?.items) ? parsed.items : [];
+    // استخراج أسامي الأصناف الواضحة والأعداد المقابلة لها
+    function extractNamesAndCountsFromOcr(rawText) {
+      const norm = normalizeDigits(rawText || "");
       const names = [];
       const counts = [];
+      const seenNames = new Set();
 
-      for (const row of list) {
-        const itemName = normalizeDigits(row?.name || "").trim();
-        if (!itemName) continue;
-        const itemQty = parseQty(row?.qty ?? 0, 0);
-        names.push(itemName);
-        counts.push(String(itemQty));
+      const pairRegex = /((?:برو|pro|airpods|watch|ساعة|سماعة|t)\s*[-#]?\s*[a-z0-9\u0600-\u06FF]{0,8})\s+[:=\-–—]?\s*(\d{1,6})/gi;
+      let match;
+      while ((match = pairRegex.exec(norm)) !== null) {
+        const cleanName = match[1].replace(/\s+/g, " ").trim();
+        const qty = parseQty(match[2], 0);
+        const key = cleanName.toLowerCase();
+        if (cleanName.replace(/[0-9]/g, "").trim().length >= 2 && !seenNames.has(key)) {
+          seenNames.add(key);
+          names.push(cleanName);
+          counts.push(String(qty));
+        }
+      }
+
+      if (names.length === 0) {
+        const lines = norm.split(/\r?\n+/).map(l => l.trim()).filter(Boolean);
+        for (const line of lines) {
+          const onlyName = line
+            .replace(/[^\u0600-\u06FFa-zA-Z0-9\s]+/g, " ")
+            .replace(/\s+/g, " ")
+            .trim();
+          const hasLetters = onlyName.replace(/[0-9]/g, "").trim().length >= 2;
+          const isNoise = /^(be|ow|كو|ال|لا|ص)$/i.test(onlyName);
+          if (hasLetters && !isNoise && !seenNames.has(onlyName.toLowerCase())) {
+            seenNames.add(onlyName.toLowerCase());
+            names.push(onlyName);
+            const numMatch = line.match(/(\d{1,6})/);
+            counts.push(numMatch ? String(parseQty(numMatch[1], 0)) : "0");
+          }
+        }
       }
 
       return {
-        ok: true,
         namesText: names.join("\n"),
         countsText: counts.join("\n"),
-        count: names.length
+        foundCount: names.length
       };
     }
 
@@ -672,6 +593,7 @@
 
       const { db, ref, onValue, remove } = window.aufFirebase;
 
+      // تنظيف سجل التصوير القديم من قاعدة البيانات إذا كان موجودًا
       try {
         remove(ref(db, "auf_inventory/scans")).catch(() => {});
       } catch (_) {}
@@ -877,40 +799,36 @@
       setTimeout(() => document.getElementById("itemNameInput")?.focus(), 50);
     }
 
-    async function runVisionExtractionOnCurrentScan() {
-      const statusEl = document.getElementById("ocrStatusText");
-      if (!state.currentScanDataUrl) return;
-
-      statusEl.textContent = "جاري قراءة الأصناف والأعداد بالرؤية الذكية...";
-      try {
-        const res = await recognizeSheetWithVisionAI(state.currentScanDataUrl);
-        if (!res.ok) {
-          statusEl.textContent = res.message;
-          return;
-        }
-        document.getElementById("sheetNamesBox").value = res.namesText || "";
-        document.getElementById("sheetCountsBox").value = res.countsText || "";
-        statusEl.textContent = res.count > 0
-          ? `تم استخراج ${res.count} صنف تلقائيًا في الخانتين — راجع ثم اضغط تأكيد وحفظ.`
-          : "لم تظهر أصناف واضحة — اكتب أو الصق الأسامي والعدد ثم اضغط تأكيد وحفظ.";
-      } catch (err) {
-        console.warn("Vision AI error:", err);
-        statusEl.textContent = "تعذر الاتصال بالرؤية الذكية — تأكد من صحة المفتاح أو أدخل الأسامي والعدد يدويًا.";
-      }
-    }
-
     async function handleScanFileSelected(file) {
       if (!file) return;
       const reader = new FileReader();
       reader.onload = async (ev) => {
         const dataUrl = ev.target.result;
         state.currentScanDataUrl = dataUrl;
-        loadVisionKeyToInput();
         document.getElementById("scanPreviewImg").src = dataUrl;
         document.getElementById("sheetNamesBox").value = "";
         document.getElementById("sheetCountsBox").value = "";
+
+        const statusEl = document.getElementById("ocrStatusText");
+        statusEl.textContent = "جاري قراءة الأسامي والعدد...";
         openModal("scanModal");
-        await runVisionExtractionOnCurrentScan();
+
+        try {
+          if (window.Tesseract && typeof window.Tesseract.recognize === "function") {
+            const result = await window.Tesseract.recognize(dataUrl, "eng+ara");
+            const rawText = (result?.data?.text || "").trim();
+            const extracted = extractNamesAndCountsFromOcr(rawText);
+            document.getElementById("sheetNamesBox").value = extracted.namesText;
+            document.getElementById("sheetCountsBox").value = extracted.countsText;
+            statusEl.textContent = extracted.foundCount > 0
+              ? `تم التقاط ${extracted.foundCount} صنف — راجع أو اعمل كوبي/بيست ثم اضغط تأكيد.`
+              : "اكتب أو الصق الأسامي في خانة الصنف والعدد في خانة العدد ثم اضغط تأكيد.";
+          } else {
+            statusEl.textContent = "اكتب أو الصق الأسامي في خانة الصنف والعدد في خانة العدد ثم اضغط تأكيد.";
+          }
+        } catch (_) {
+          statusEl.textContent = "اكتب أو الصق الأسامي في خانة الصنف والعدد في خانة العدد ثم اضغط تأكيد.";
+        }
       };
       reader.readAsDataURL(file);
     }
@@ -932,18 +850,6 @@
 
       if (target.closest("#openAddModalBtn") || target.closest("#quickAddBtn")) {
         openItemModalForEdit(null);
-        return;
-      }
-
-      if (target.closest("#saveVisionKeyBtn")) {
-        const val = document.getElementById("visionApiKeyInput")?.value || "";
-        saveVisionKey(val);
-        showToast("تم حفظ مفتاح الرؤية الذكية");
-        return;
-      }
-
-      if (target.closest("#rerunVisionBtn")) {
-        await runVisionExtractionOnCurrentScan();
         return;
       }
 
