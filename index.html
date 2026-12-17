@@ -188,7 +188,7 @@
     </div>
   </div>
 
-  <!-- مودال مراجعة صورة الجرد: الأسامي والعدد فقط -->
+  <!-- مودال مراجعة صورة الجرد: استخراج (الاسم + العدد) فقط -->
   <div id="scanModal" class="fixed inset-0 z-50 hidden bg-slate-950/60 items-center justify-center p-4">
     <div class="bg-white w-full max-w-lg rounded-2xl p-5 shadow-xl space-y-4 max-h-[92vh] overflow-y-auto">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -199,7 +199,7 @@
       <img id="scanPreviewImg" src="" alt="صورة ورقة الجرد" class="w-full max-h-44 object-contain rounded-xl border border-slate-200 bg-slate-50" />
 
       <div id="ocrStatusText" class="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-2.5">
-        جاري استخراج الأسامي والأعداد...
+        جاري التقاط الأسامي والعدد...
       </div>
 
       <form id="scanConfirmForm" class="space-y-3">
@@ -366,66 +366,55 @@
       };
     }
 
-    function cleanItemNameOnly(raw) {
-      const norm = normalizeDigits(raw || "")
-        .replace(/[^\u0600-\u06FFa-zA-Z0-9\s]+/g, " ")
-        .replace(/\s+/g, " ")
-        .trim();
-      const lettersOnly = norm.replace(/[0-9]/g, "").trim();
-      if (lettersOnly.length < 2) return "";
-      return norm;
-    }
+    // استخراج أزواج (الاسم + العدد) مباشرة من النص كله بدون تقسيم سطور عشوائي
+    function extractNameQtyPairsDirect(rawText) {
+      const flat = normalizeDigits(rawText || "").replace(/\s+/g, " ").trim();
+      if (!flat) {
+        return [{ uid: "pair_" + Date.now(), name: "", qty: 0 }];
+      }
 
-    // استخراج الأسامي والأعداد فقط وتجاهل الشخابيط والسطور الفارغة أو العشوائية
-    function extractNamesAndCountsOnly(rawText) {
-      const normalized = normalizeDigits(rawText || "");
-      const lines = normalized.split(/\r?\n+/).map(l => l.trim()).filter(Boolean);
       const pairs = [];
-      let pendingName = "";
+      const seen = new Set();
 
-      for (const line of lines) {
-        const trailingNumMatch = line.match(/(?:^|\s)(\d{1,7})\s*$/);
-        if (trailingNumMatch) {
-          const qty = parseQty(trailingNumMatch[1], 0);
-          const beforeNum = line.slice(0, trailingNumMatch.index);
-          const candidateName = cleanItemNameOnly(beforeNum) || pendingName;
-          pendingName = "";
-          if (candidateName) {
+      // 1) البحث عن أنماط واضحة لاسم صنف متبوع برقم مثل: Pro 2 1000 ، برو 3 1000 ، T1000 500
+      const namedWithQtyRegex = /((?:برو|pro|airpods|watch|ساعة|سماعة|t)\s*[-#]?\s*[a-z0-9\u0600-\u06FF]{0,8})\s+[:=\-–—]?\s*(\d{1,6})/gi;
+      let m;
+      while ((m = namedWithQtyRegex.exec(flat)) !== null) {
+        const rawLabel = m[1].replace(/\s+/g, " ").trim();
+        const qty = parseQty(m[2], 0);
+        const key = rawLabel.toLowerCase();
+        if (rawLabel.replace(/[0-9]/g, "").trim().length >= 2 && !seen.has(key)) {
+          seen.add(key);
+          pairs.push({
+            uid: "pair_" + Date.now() + "_" + pairs.length + "_" + Math.random().toString(36).slice(2, 5),
+            name: rawLabel,
+            qty
+          });
+        }
+      }
+
+      // 2) مطابقة أي اسم صنف مسجل في المخزن مع أقرب رقم بعده في النص
+      for (const it of state.items) {
+        const itemName = normalizeDigits(it.name).trim();
+        if (!itemName || itemName.length < 2) continue;
+        const escaped = itemName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const itemRegex = new RegExp(`${escaped}\\s+[:=\\-–—]?\\s*(\\d{1,6})`, "i");
+        const found = flat.match(itemRegex);
+        if (found) {
+          const key = itemName.toLowerCase();
+          if (!seen.has(key)) {
+            seen.add(key);
             pairs.push({
               uid: "pair_" + Date.now() + "_" + pairs.length + "_" + Math.random().toString(36).slice(2, 5),
-              name: candidateName,
-              qty
+              name: itemName,
+              qty: parseQty(found[1], 0)
             });
-          }
-        } else {
-          const onlyName = cleanItemNameOnly(line);
-          if (onlyName) {
-            if (pendingName) {
-              pairs.push({
-                uid: "pair_" + Date.now() + "_" + pairs.length + "_" + Math.random().toString(36).slice(2, 5),
-                name: pendingName,
-                qty: 0
-              });
-            }
-            pendingName = onlyName;
           }
         }
       }
 
-      if (pendingName) {
-        pairs.push({
-          uid: "pair_" + Date.now() + "_" + pairs.length + "_" + Math.random().toString(36).slice(2, 5),
-          name: pendingName,
-          qty: 0
-        });
-      }
-
       if (pairs.length === 0) {
-        pairs.push({
-          uid: "pair_" + Date.now() + "_0",
-          name: "",
-          qty: 0
-        });
+        return [{ uid: "pair_" + Date.now(), name: "", qty: 0 }];
       }
 
       return pairs;
@@ -439,7 +428,7 @@
         <div data-pair-uid="${escapeHtml(pair.uid)}"
           class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl p-2.5">
           <input type="text" data-pair-field="name" value="${escapeHtml(pair.name)}"
-            placeholder="اسم الصنف"
+            placeholder="اسم الصنف (مثال: برو 2)"
             class="flex-1 min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-extrabold text-slate-900" />
           <input type="text" data-pair-field="qty" value="${escapeHtml(String(pair.qty))}"
             placeholder="العدد"
@@ -883,19 +872,19 @@
         renderExtractedPairs();
 
         const statusEl = document.getElementById("ocrStatusText");
-        statusEl.textContent = "جاري استخراج الأسامي والأعداد...";
+        statusEl.textContent = "جاري التقاط الأسامي والعدد...";
         openModal("scanModal");
 
         try {
           if (window.Tesseract && typeof window.Tesseract.recognize === "function") {
             const result = await window.Tesseract.recognize(dataUrl, "eng+ara");
             const rawText = (result?.data?.text || "").trim();
-            const pairs = extractNamesAndCountsOnly(rawText);
+            const pairs = extractNameQtyPairsDirect(rawText);
             state.extractedPairs = pairs;
             renderExtractedPairs();
             const foundNamesCount = pairs.filter(p => p.name).length;
             statusEl.textContent = foundNamesCount > 0
-              ? `تم استخراج ${foundNamesCount} اسم وعدد — راجع أو عدّل ثم اضغط تأكيد.`
+              ? `تم التقاط ${foundNamesCount} اسم مع عدده — راجع أو عدّل ثم اضغط تأكيد.`
               : "اكتب اسم الصنف والعدد ثم اضغط تأكيد.";
           } else {
             statusEl.textContent = "اكتب اسم الصنف والعدد ثم اضغط تأكيد.";
