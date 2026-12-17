@@ -87,30 +87,12 @@
         <!-- أزرار التحكم السريعة -->
         <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
-            id="btn-install-app"
-            type="button"
-            class="px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold transition flex items-center gap-1.5 shadow"
-          >
-            <span>📲</span>
-            <span class="hidden sm:inline">تثبيت التطبيق</span>
-            <span class="sm:hidden">تثبيت</span>
-          </button>
-
-          <button
             id="btn-open-add-item"
             type="button"
             class="px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-extrabold transition flex items-center gap-1 shadow"
           >
             <span>+</span>
             <span>صنف جديد</span>
-          </button>
-
-          <button
-            id="btn-open-source-modal"
-            type="button"
-            class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 transition"
-          >
-            الكود
           </button>
         </div>
       </div>
@@ -384,63 +366,6 @@
     </div>
   </div>
 
-  <!-- نافذة تثبيت التطبيق على الأندرويد والآيفون -->
-  <div id="install-modal" class="fixed inset-0 z-40 hidden bg-slate-950/75 overflow-y-auto">
-    <div class="min-h-screen px-4 py-6 flex items-center justify-center">
-      <div class="w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
-        <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
-          <h3 class="text-base sm:text-lg font-extrabold">تثبيت تطبيق «عوف — المخزن» على الموبايل</h3>
-          <button id="btn-close-install-modal" type="button" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold">✕</button>
-        </div>
-
-        <div class="p-5 space-y-4 text-xs sm:text-sm text-slate-700">
-          <div id="android-native-install-box" class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-2">
-            <p class="font-extrabold text-emerald-900">للأندرويد (Chrome / Edge):</p>
-            <p>اضغط على زر التثبيت المباشر بالأسفل أو افتح قائمة المتصفح (⋮) واختر <strong>«تثبيت التطبيق»</strong> أو <strong>«إضافة إلى الشاشة الرئيسية»</strong>.</p>
-            <button id="btn-trigger-prompt" type="button" class="mt-1 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow">
-              تثبيت الآن على الجهاز
-            </button>
-          </div>
-
-          <div class="bg-sky-50 border border-sky-200 rounded-2xl p-4 space-y-2">
-            <p class="font-extrabold text-sky-900">للآيفون والآيباد (Safari):</p>
-            <ol class="list-decimal list-inside space-y-1 text-sky-950 font-semibold">
-              <li>افتح الرابط في متصفح <strong>Safari</strong>.</li>
-              <li>اضغط على زر <strong>مشاركة (Share 📤)</strong> في الأسفل.</li>
-              <li>اختر <strong>«إضافة إلى الشاشة الرئيسية» (Add to Home Screen)</strong> ثم اضغط <strong>إضافة</strong>.</li>
-            </ol>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- نافذة عرض ونسخ كود المصدر الكامل -->
-  <div id="source-modal" class="fixed inset-0 z-40 hidden bg-slate-950/75 overflow-y-auto">
-    <div class="min-h-screen px-4 py-6 flex items-center justify-center">
-      <div class="w-full max-w-3xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
-        <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between gap-2">
-          <h3 class="text-base font-extrabold">كود المصدر الكامل — عوف متابعة المخزن</h3>
-          <div class="flex items-center gap-2">
-            <button id="btn-copy-source" type="button" class="px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-extrabold">
-              نسخ الكود بالكامل
-            </button>
-            <button id="btn-close-source-modal" type="button" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold">✕</button>
-          </div>
-        </div>
-        <div class="p-4">
-          <textarea
-            id="source-code-textarea"
-            readonly
-            rows="16"
-            dir="ltr"
-            class="w-full rounded-xl bg-slate-900 text-teal-200 p-3.5 text-xs font-mono leading-relaxed"
-          ></textarea>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <!-- إعدادات PWA: Manifest وأيقونة SVG/PNG + Service Worker -->
   <script>
     (function setupPwaManifestAndWorker() {
@@ -527,7 +452,7 @@
   <!-- منطق التطبيق الأساسي + Firebase Realtime Database v10.12.2 -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    import { getDatabase, ref, set, remove, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
     import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js";
 
     // إعدادات Firebase الخاصة بالفرع
@@ -553,6 +478,7 @@
 
     const LOCAL_ITEMS_KEY = "auf_local_items_fallback_v1";
     const LOCAL_SCANS_KEY = "auf_local_scans_fallback_v1";
+    const DELETED_ITEMS_KEY = "auf_deleted_item_ids";
 
     const DEFAULT_ITEMS = [
       {
@@ -655,10 +581,51 @@
       }, 2800);
     }
 
+    function loadDeletedIds() {
+      try {
+        const raw = localStorage.getItem(DELETED_ITEMS_KEY);
+        const arr = JSON.parse(raw || "[]");
+        return Array.isArray(arr) ? arr.map(String) : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function saveDeletedIds(ids) {
+      try {
+        const uniqueIds = Array.from(new Set(ids.map(String)));
+        localStorage.setItem(DELETED_ITEMS_KEY, JSON.stringify(uniqueIds));
+        return uniqueIds;
+      } catch (_) {
+        return ids;
+      }
+    }
+
+    function addDeletedItemId(id) {
+      if (!id) return;
+      const current = loadDeletedIds();
+      const updated = saveDeletedIds([...current, String(id)]);
+      state.deletedItemIds = updated;
+    }
+
+    function removeDeletedItemId(id) {
+      if (!id) return;
+      const current = loadDeletedIds();
+      const updated = saveDeletedIds(current.filter((x) => String(x) !== String(id)));
+      state.deletedItemIds = updated;
+    }
+
+    function filterDeletedItems(items, deletedIds = state.deletedItemIds) {
+      const deletedSet = new Set((deletedIds || []).map(String));
+      return (Array.isArray(items) ? items : []).filter((item) => item && !deletedSet.has(String(item.id)));
+    }
+
     // حالة التطبيق
+    const initialDeletedIds = loadDeletedIds();
     let state = {
-      items: loadLocalItems(),
+      items: filterDeletedItems(loadLocalItems(), initialDeletedIds),
       scans: loadLocalScans(),
+      deletedItemIds: initialDeletedIds,
       search: "",
       selectedCategory: "الكل",
       firebaseConnected: false
@@ -673,6 +640,21 @@
       } catch (_) {
         return structuredClone(DEFAULT_ITEMS);
       }
+    }
+
+    function saveLocalItems(items) {
+      try {
+        localStorage.setItem(LOCAL_ITEMS_KEY, JSON.stringify(filterDeletedItems(items)));
+      } catch (_) {}
+    }
+
+    function setItems(nextItems) {
+      const cleaned = filterDeletedItems(nextItems);
+      state.items = cleaned;
+      saveLocalItems(cleaned);
+      renderAll();
+      return cleaned;
+    }
     }
 
     function saveLocalItems(items) {
@@ -712,16 +694,42 @@
      * حفظ قائمة الأصناف في Firebase Realtime Database مع نسخ احتياطي محلي فوري
      */
     async function persistItems(nextItems) {
-      state.items = nextItems;
-      saveLocalItems(nextItems);
-      renderAll();
+      const cleanedItems = setItems(nextItems);
 
       try {
-        await set(itemsDbRef, nextItems);
+        await set(itemsDbRef, cleanedItems);
         setDbBadge(true, "متصل بقاعدة بيانات الفرع");
       } catch (err) {
         console.warn("Firebase write fallback:", err);
         setDbBadge(false, "وضع محلي / تحقق من قواعد Firebase");
+      }
+    }
+
+    /**
+     * حذف منتج نهائيًا وتحديث الحالة المحلية فورًا وتزامنه مع Firebase بدون تعليق
+     */
+    async function deleteItemById(id) {
+      if (!id) return;
+      const targetId = String(id);
+      addDeletedItemId(targetId);
+
+      const remainingItems = state.items.filter((it) => String(it.id) !== targetId);
+      setItems(remainingItems);
+      showToast("تم حذف الصنف بنجاح");
+
+      try {
+        const currentIndex = Array.isArray(state.items)
+          ? remainingItems.findIndex((it) => String(it.id) === targetId)
+          : -1;
+
+        if (currentIndex >= 0) {
+          await remove(ref(db, `auf_inventory/items/${currentIndex}`));
+        }
+        await set(itemsDbRef, remainingItems);
+        setDbBadge(true, "متصل بقاعدة بيانات الفرع");
+      } catch (err) {
+        console.warn("Firebase delete fallback:", err);
+        setDbBadge(false, "وضع محلي / تم الحذف محليًا");
       }
     }
 
@@ -748,10 +756,11 @@
         if (snapshot.exists()) {
           const val = snapshot.val();
           const list = Array.isArray(val) ? val : Object.values(val || {});
-          if (list.length > 0) {
-            state.items = list;
-            saveLocalItems(list);
-          }
+          const filteredList = filterDeletedItems(list);
+          state.items = filteredList;
+          saveLocalItems(filteredList);
+        } else {
+          state.items = filterDeletedItems(state.items);
         }
         state.firebaseConnected = true;
         setDbBadge(true, "متصل بقاعدة بيانات الفرع");
@@ -977,9 +986,7 @@
       grid.querySelectorAll("[data-delete-btn]").forEach((btn) => {
         btn.addEventListener("click", async () => {
           const id = btn.getAttribute("data-delete-btn");
-          const next = state.items.filter((it) => it.id !== id);
-          await persistItems(next);
-          showToast("تم حذف الصنف");
+          await deleteItemById(id);
         });
       });
     }
@@ -1027,6 +1034,8 @@
 
     // تهيئة بيانات البداية
     document.getElementById("btn-seed-defaults").addEventListener("click", async () => {
+      saveDeletedIds([]);
+      state.deletedItemIds = [];
       const seeded = structuredClone(DEFAULT_ITEMS).map((d) => ({ ...d, updatedAt: formatTimeNow() }));
       await persistItems(seeded);
       showToast("تمت تهيئة بيانات البداية في قاعدة البيانات");
@@ -1202,60 +1211,6 @@
       document.getElementById("scan-note-field").value = "";
       scanModal.classList.add("hidden");
       showToast(`تم تحديث "${target.name}" وتسجيل جلسة الجرد`);
-    });
-
-    // التثبيت على الموبايل (Android + iPhone)
-    let deferredInstallPrompt = null;
-    const installModal = document.getElementById("install-modal");
-
-    window.addEventListener("beforeinstallprompt", (e) => {
-      e.preventDefault();
-      deferredInstallPrompt = e;
-    });
-
-    document.getElementById("btn-install-app").addEventListener("click", async () => {
-      if (deferredInstallPrompt) {
-        deferredInstallPrompt.prompt();
-        const choice = await deferredInstallPrompt.userChoice;
-        deferredInstallPrompt = null;
-        if (choice?.outcome === "accepted") {
-          showToast("تم تثبيت تطبيق عوف على جهازك");
-          return;
-        }
-      }
-      installModal.classList.remove("hidden");
-    });
-
-    document.getElementById("btn-trigger-prompt").addEventListener("click", async () => {
-      if (deferredInstallPrompt) {
-        deferredInstallPrompt.prompt();
-        await deferredInstallPrompt.userChoice;
-        deferredInstallPrompt = null;
-        installModal.classList.add("hidden");
-      } else {
-        showToast("من قائمة المتصفح (⋮) اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»");
-      }
-    });
-
-    document.getElementById("btn-close-install-modal").addEventListener("click", () => installModal.classList.add("hidden"));
-
-    // عرض ونسخ كود المصدر الكامل
-    const sourceModal = document.getElementById("source-modal");
-    document.getElementById("btn-open-source-modal").addEventListener("click", () => {
-      document.getElementById("source-code-textarea").value = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
-      sourceModal.classList.remove("hidden");
-    });
-    document.getElementById("btn-close-source-modal").addEventListener("click", () => sourceModal.classList.add("hidden"));
-
-    document.getElementById("btn-copy-source").addEventListener("click", () => {
-      const ta = document.getElementById("source-code-textarea");
-      ta.select();
-      try {
-        document.execCommand("copy");
-        showToast("تم نسخ الكود الكامل بنجاح");
-      } catch (_) {
-        showToast("تعذر النسخ التلقائي", "error");
-      }
     });
 
     // تشغيل العرض الأولي
