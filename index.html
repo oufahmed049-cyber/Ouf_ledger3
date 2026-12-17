@@ -188,58 +188,35 @@
     </div>
   </div>
 
-  <!-- مودال مراجعة ورقة الجرد (يدعم كذا صنف مترتبين في نفس الورقة) -->
+  <!-- مودال مراجعة صورة الجرد: الأسامي والعدد فقط -->
   <div id="scanModal" class="fixed inset-0 z-50 hidden bg-slate-950/60 items-center justify-center p-4">
-    <div class="bg-white w-full max-w-2xl rounded-2xl p-5 shadow-xl space-y-4 max-h-[92vh] overflow-y-auto">
+    <div class="bg-white w-full max-w-lg rounded-2xl p-5 shadow-xl space-y-4 max-h-[92vh] overflow-y-auto">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-        <h3 class="text-base font-extrabold text-slate-900">مراجعة وترتيب أصناف ورقة الجرد</h3>
+        <h3 class="text-base font-extrabold text-slate-900">الأسامي والعدد من ورقة الجرد</h3>
         <button type="button" data-close-modal="scanModal" class="text-slate-400 hover:text-slate-700 font-bold text-lg px-2 cursor-pointer">✕</button>
       </div>
 
-      <img id="scanPreviewImg" src="" alt="صورة ورقة الجرد" class="w-full max-h-48 object-contain rounded-xl border border-slate-200 bg-slate-50" />
+      <img id="scanPreviewImg" src="" alt="صورة ورقة الجرد" class="w-full max-h-44 object-contain rounded-xl border border-slate-200 bg-slate-50" />
 
       <div id="ocrStatusText" class="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-2.5">
-        جاري قراءة الأصناف والأرقام من الصورة...
+        جاري استخراج الأسامي والأعداد...
       </div>
 
       <form id="scanConfirmForm" class="space-y-3">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">طريقة تطبيق الأرقام على الأصناف</label>
-            <select id="scanUpdateMode" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
-              <option value="set_sold">تحديث إجمالي المباع (يخصم من الرصيد الكلي)</option>
-              <option value="add_sold">إضافة مبيعات جديدة على المباع الحالي</option>
-              <option value="set_remaining">تعيين المتبقي الفعلي مباشرة (يحسب المباع تلقائيًا)</option>
-            </select>
-          </div>
+        <div class="flex items-center justify-between gap-2">
+          <select id="scanUpdateMode" class="rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold bg-white">
+            <option value="set_sold">تحديث المباع بالعدد</option>
+            <option value="add_sold">إضافة العدد على المباع</option>
+            <option value="set_remaining">تعيين المتبقي بالعدد</option>
+          </select>
 
-          <div class="flex items-end">
-            <button type="button" id="addParsedRowBtn"
-              class="w-full rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold py-2 px-3 text-xs cursor-pointer">
-              + إضافة سطر صنف يدويًا للترتيب
-            </button>
-          </div>
+          <button type="button" id="addNameQtyBtn"
+            class="rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold px-3.5 py-2 text-xs cursor-pointer">
+            + اسم وعدد
+          </button>
         </div>
 
-        <div class="space-y-2">
-          <div class="flex items-center justify-between">
-            <label class="text-xs font-extrabold text-slate-800">الأصناف المرتبة من الورقة</label>
-            <span id="parsedRowsCount" class="text-[11px] font-bold text-slate-500">0 سطر</span>
-          </div>
-          <div id="parsedEntriesContainer" class="space-y-2"></div>
-        </div>
-
-        <div>
-          <div class="flex items-center justify-between mb-1">
-            <label class="text-xs font-bold text-slate-700">النص المقروء من الورقة</label>
-            <button type="button" id="reparseTextBtn"
-              class="text-[11px] font-bold text-amber-700 hover:text-amber-800 underline cursor-pointer">
-              إعادة ترتيب السطور من النص
-            </button>
-          </div>
-          <textarea id="ocrRawText" rows="3" placeholder="اكتب أو عدّل سطور الورقة هنا مثل:&#10;Pro 2 1000&#10;Pro 3 500&#10;T1000 500"
-            class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700"></textarea>
-        </div>
+        <div id="extractedNameQtyList" class="space-y-2"></div>
 
         <div class="flex items-center justify-end gap-2 pt-2">
           <button type="button" data-close-modal="scanModal"
@@ -248,7 +225,7 @@
           </button>
           <button type="submit"
             class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs cursor-pointer">
-            تأكيد وتحديث المخزن
+            تأكيد وحفظ
           </button>
         </div>
       </form>
@@ -281,7 +258,7 @@
       search: "",
       activeCategory: "الكل",
       currentScanDataUrl: "",
-      parsedEntries: []
+      extractedPairs: []
     };
 
     function createAppIconDataUrl(size = 512) {
@@ -389,188 +366,117 @@
       };
     }
 
-    function findBestMatchingItem(rawName) {
-      const cleanName = normalizeDigits(rawName).toLowerCase().replace(/\s+/g, " ").trim();
-      if (!cleanName || state.items.length === 0) return "";
-
-      const exact = state.items.find(it => normalizeDigits(it.name).toLowerCase().trim() === cleanName);
-      if (exact) return exact.id;
-
-      const includesMatch = state.items.find(it => {
-        const target = normalizeDigits(it.name).toLowerCase().trim();
-        return target.includes(cleanName) || cleanName.includes(target);
-      });
-      if (includesMatch) return includesMatch.id;
-
-      const tokens = cleanName.split(/[^a-z0-9\u0600-\u06FF]+/).filter(Boolean);
-      if (tokens.length > 0) {
-        let bestId = "";
-        let bestScore = 0;
-        for (const it of state.items) {
-          const tLower = normalizeDigits(it.name).toLowerCase();
-          let score = 0;
-          for (const tk of tokens) {
-            if (tLower.includes(tk)) score += tk.length >= 2 ? 2 : 1;
-          }
-          if (score > bestScore) {
-            bestScore = score;
-            bestId = it.id;
-          }
-        }
-        if (bestScore >= 2) return bestId;
-      }
-      return "";
+    function cleanItemNameOnly(raw) {
+      const norm = normalizeDigits(raw || "")
+        .replace(/[^\u0600-\u06FFa-zA-Z0-9\s]+/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+      const lettersOnly = norm.replace(/[0-9]/g, "").trim();
+      if (lettersOnly.length < 2) return "";
+      return norm;
     }
 
-    // تحليل النص المستخرج من ورقة الجرد إلى قائمة أصناف وأرقام مرتبة
-    function parseSheetLinesIntoEntries(rawText) {
+    // استخراج الأسامي والأعداد فقط وتجاهل الشخابيط والسطور الفارغة أو العشوائية
+    function extractNamesAndCountsOnly(rawText) {
       const normalized = normalizeDigits(rawText || "");
-      const rawLines = normalized
-        .split(/\r?\n+/)
-        .map(l => l.trim())
-        .filter(Boolean);
+      const lines = normalized.split(/\r?\n+/).map(l => l.trim()).filter(Boolean);
+      const pairs = [];
+      let pendingName = "";
 
-      const entries = [];
-      let pendingLabel = "";
-
-      for (const line of rawLines) {
-        // استخراج آخر رقم في السطر (الكمية/الرصيد)
-        const numberMatch = line.match(/(?:^|\s|[:=\-–—|]+)(\d{1,7})(?:\s*)$/);
-        if (numberMatch) {
-          const qty = parseQty(numberMatch[1], 0);
-          let namePart = line.slice(0, numberMatch.index).replace(/[:=\-–—|]+$/g, "").trim();
-          if (!namePart && pendingLabel) {
-            namePart = pendingLabel;
-            pendingLabel = "";
+      for (const line of lines) {
+        const trailingNumMatch = line.match(/(?:^|\s)(\d{1,7})\s*$/);
+        if (trailingNumMatch) {
+          const qty = parseQty(trailingNumMatch[1], 0);
+          const beforeNum = line.slice(0, trailingNumMatch.index);
+          const candidateName = cleanItemNameOnly(beforeNum) || pendingName;
+          pendingName = "";
+          if (candidateName) {
+            pairs.push({
+              uid: "pair_" + Date.now() + "_" + pairs.length + "_" + Math.random().toString(36).slice(2, 5),
+              name: candidateName,
+              qty
+            });
           }
-          if (!namePart) {
-            namePart = `صنف ${entries.length + 1}`;
-          }
-          const matchedId = findBestMatchingItem(namePart);
-          entries.push({
-            uid: "row_" + Date.now() + "_" + entries.length + "_" + Math.random().toString(36).slice(2, 5),
-            detectedName: namePart,
-            qty,
-            matchedItemId: matchedId,
-            createNewIfUnmatched: !matchedId
-          });
         } else {
-          // سطر بدون رقم: قد يكون اسم صنف والرقم في السطر التالي
-          const cleaned = line.replace(/[:=\-–—|]+/g, " ").trim();
-          if (cleaned) {
-            if (pendingLabel) {
-              const matchedId = findBestMatchingItem(pendingLabel);
-              entries.push({
-                uid: "row_" + Date.now() + "_" + entries.length + "_" + Math.random().toString(36).slice(2, 5),
-                detectedName: pendingLabel,
-                qty: 0,
-                matchedItemId: matchedId,
-                createNewIfUnmatched: !matchedId
+          const onlyName = cleanItemNameOnly(line);
+          if (onlyName) {
+            if (pendingName) {
+              pairs.push({
+                uid: "pair_" + Date.now() + "_" + pairs.length + "_" + Math.random().toString(36).slice(2, 5),
+                name: pendingName,
+                qty: 0
               });
             }
-            pendingLabel = cleaned;
+            pendingName = onlyName;
           }
         }
       }
 
-      if (pendingLabel) {
-        const matchedId = findBestMatchingItem(pendingLabel);
-        entries.push({
-          uid: "row_" + Date.now() + "_" + entries.length + "_" + Math.random().toString(36).slice(2, 5),
-          detectedName: pendingLabel,
-          qty: 0,
-          matchedItemId: matchedId,
-          createNewIfUnmatched: !matchedId
+      if (pendingName) {
+        pairs.push({
+          uid: "pair_" + Date.now() + "_" + pairs.length + "_" + Math.random().toString(36).slice(2, 5),
+          name: pendingName,
+          qty: 0
         });
       }
 
-      if (entries.length === 0) {
-        const fallbackId = state.items[0]?.id || "";
-        entries.push({
-          uid: "row_" + Date.now() + "_0",
-          detectedName: state.items[0]?.name || "صنف جديد",
-          qty: 0,
-          matchedItemId: fallbackId,
-          createNewIfUnmatched: !fallbackId
+      if (pairs.length === 0) {
+        pairs.push({
+          uid: "pair_" + Date.now() + "_0",
+          name: "",
+          qty: 0
         });
       }
 
-      return entries;
+      return pairs;
     }
 
-    function renderParsedEntries() {
-      const container = document.getElementById("parsedEntriesContainer");
-      const countEl = document.getElementById("parsedRowsCount");
-      if (!container) return;
+    function renderExtractedPairs() {
+      const list = document.getElementById("extractedNameQtyList");
+      if (!list) return;
 
-      countEl.textContent = `${state.parsedEntries.length} سطر`;
-
-      const itemOptions = [
-        `<option value="">-- إنشاء صنف جديد تلقائيًا --</option>`,
-        ...state.items.map(it =>
-          `<option value="${escapeHtml(it.id)}">${escapeHtml(it.name)} (المتبقي: ${it.remaining_qty})</option>`
-        )
-      ].join("");
-
-      container.innerHTML = state.parsedEntries.map((row, idx) => `
-        <div data-parsed-uid="${escapeHtml(row.uid)}"
-          class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-2">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-[11px] font-black text-slate-500">#${idx + 1}</span>
-            <button type="button" data-remove-parsed-uid="${escapeHtml(row.uid)}"
-              class="text-[11px] font-bold text-rose-600 hover:text-rose-700 px-2 py-0.5 rounded bg-rose-50 cursor-pointer">
-              إزالة السطر
-            </button>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <div>
-              <label class="block text-[10px] font-bold text-slate-600 mb-0.5">الاسم في الورقة</label>
-              <input type="text" data-parsed-field="detectedName" value="${escapeHtml(row.detectedName)}"
-                placeholder="مثال: Pro 2"
-                class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold" />
-            </div>
-
-            <div>
-              <label class="block text-[10px] font-bold text-slate-600 mb-0.5">ربط بصنف في المخزن</label>
-              <select data-parsed-field="matchedItemId"
-                class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs">
-                ${itemOptions.replace(
-                  `value="${escapeHtml(row.matchedItemId)}"`,
-                  `value="${escapeHtml(row.matchedItemId)}" selected`
-                )}
-              </select>
-            </div>
-
-            <div>
-              <label class="block text-[10px] font-bold text-slate-600 mb-0.5">العدد (عربي أو إنجليزي)</label>
-              <input type="text" data-parsed-field="qty" value="${escapeHtml(String(row.qty))}"
-                placeholder="مثال: 400 أو ٤٠٠"
-                class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-extrabold text-emerald-700" />
-            </div>
-          </div>
+      list.innerHTML = state.extractedPairs.map(pair => `
+        <div data-pair-uid="${escapeHtml(pair.uid)}"
+          class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+          <input type="text" data-pair-field="name" value="${escapeHtml(pair.name)}"
+            placeholder="اسم الصنف"
+            class="flex-1 min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-extrabold text-slate-900" />
+          <input type="text" data-pair-field="qty" value="${escapeHtml(String(pair.qty))}"
+            placeholder="العدد"
+            class="w-24 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-black text-emerald-700 text-center" />
+          <button type="button" data-remove-pair-uid="${escapeHtml(pair.uid)}"
+            class="px-2 py-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold cursor-pointer">
+            ✕
+          </button>
         </div>
       `).join("");
     }
 
-    function syncParsedEntriesFromDom() {
-      const container = document.getElementById("parsedEntriesContainer");
-      if (!container) return;
-      const cards = container.querySelectorAll("[data-parsed-uid]");
-      const updated = [];
-      cards.forEach(card => {
-        const uid = card.getAttribute("data-parsed-uid");
-        const nameInput = card.querySelector('[data-parsed-field="detectedName"]');
-        const selectEl = card.querySelector('[data-parsed-field="matchedItemId"]');
-        const qtyInput = card.querySelector('[data-parsed-field="qty"]');
-        updated.push({
+    function syncExtractedPairsFromDom() {
+      const list = document.getElementById("extractedNameQtyList");
+      if (!list) return;
+      const rows = list.querySelectorAll("[data-pair-uid]");
+      const next = [];
+      rows.forEach(row => {
+        const uid = row.getAttribute("data-pair-uid");
+        const nameEl = row.querySelector('[data-pair-field="name"]');
+        const qtyEl = row.querySelector('[data-pair-field="qty"]');
+        next.push({
           uid,
-          detectedName: (nameInput?.value || "").trim(),
-          matchedItemId: selectEl?.value || "",
-          qty: parseQty(qtyInput?.value || "0", 0)
+          name: (nameEl?.value || "").trim(),
+          qty: parseQty(qtyEl?.value || "0", 0)
         });
       });
-      state.parsedEntries = updated;
+      state.extractedPairs = next;
+    }
+
+    function matchExistingItemByName(name) {
+      const target = normalizeDigits(name).toLowerCase().trim();
+      if (!target) return null;
+      return state.items.find(it => {
+        const itemNorm = normalizeDigits(it.name).toLowerCase().trim();
+        return itemNorm === target || itemNorm.includes(target) || target.includes(itemNorm);
+      }) || null;
     }
 
     function showToast(msg) {
@@ -691,7 +597,6 @@
             itemName: scanObj.itemName,
             modeLabel: scanObj.modeLabel,
             qty: scanObj.qty,
-            rawText: scanObj.rawText,
             createdAt: scanObj.createdAt
           });
         } catch (err) {
@@ -885,9 +790,7 @@
           <div>
             <span class="font-extrabold text-slate-800">${escapeHtml(sc.itemName || "صنف")}</span>
             <span class="mx-1 text-slate-400">•</span>
-            <span class="text-slate-600">${escapeHtml(sc.modeLabel || "تحديث")}</span>
-            <span class="mx-1 text-slate-400">•</span>
-            <span class="font-bold text-emerald-700">الرقم: ${Number(sc.qty || 0).toLocaleString("en-US")}</span>
+            <span class="font-bold text-emerald-700">العدد: ${Number(sc.qty || 0).toLocaleString("en-US")}</span>
           </div>
           <span class="text-[11px] text-slate-400">${formatTime(sc.createdAt)}</span>
         </div>
@@ -976,31 +879,29 @@
         const dataUrl = ev.target.result;
         state.currentScanDataUrl = dataUrl;
         document.getElementById("scanPreviewImg").src = dataUrl;
-        document.getElementById("ocrRawText").value = "";
-        state.parsedEntries = [];
-        renderParsedEntries();
+        state.extractedPairs = [{ uid: "pair_" + Date.now(), name: "", qty: 0 }];
+        renderExtractedPairs();
 
         const statusEl = document.getElementById("ocrStatusText");
-        statusEl.textContent = "جاري قراءة وترتيب الأصناف والأرقام من الورقة...";
+        statusEl.textContent = "جاري استخراج الأسامي والأعداد...";
         openModal("scanModal");
 
         try {
           if (window.Tesseract && typeof window.Tesseract.recognize === "function") {
             const result = await window.Tesseract.recognize(dataUrl, "eng+ara");
             const rawText = (result?.data?.text || "").trim();
-            document.getElementById("ocrRawText").value = rawText;
-            state.parsedEntries = parseSheetLinesIntoEntries(rawText);
-            renderParsedEntries();
-            statusEl.textContent = `تم ترتيب ${state.parsedEntries.length} سطر من الورقة — راجعهم أو عدّلهم ثم اضغط تأكيد.`;
+            const pairs = extractNamesAndCountsOnly(rawText);
+            state.extractedPairs = pairs;
+            renderExtractedPairs();
+            const foundNamesCount = pairs.filter(p => p.name).length;
+            statusEl.textContent = foundNamesCount > 0
+              ? `تم استخراج ${foundNamesCount} اسم وعدد — راجع أو عدّل ثم اضغط تأكيد.`
+              : "اكتب اسم الصنف والعدد ثم اضغط تأكيد.";
           } else {
-            state.parsedEntries = parseSheetLinesIntoEntries("");
-            renderParsedEntries();
-            statusEl.textContent = "أضف أو رتّب الأصناف وأرقامهم ثم اضغط تأكيد.";
+            statusEl.textContent = "اكتب اسم الصنف والعدد ثم اضغط تأكيد.";
           }
         } catch (_) {
-          state.parsedEntries = parseSheetLinesIntoEntries("");
-          renderParsedEntries();
-          statusEl.textContent = "تعذرت القراءة التلقائية — اكتب أو رتّب الأصناف وأرقامهم يدويًا.";
+          statusEl.textContent = "اكتب اسم الصنف والعدد ثم اضغط تأكيد.";
         }
       };
       reader.readAsDataURL(file);
@@ -1026,34 +927,26 @@
         return;
       }
 
-      if (target.closest("#addParsedRowBtn")) {
-        syncParsedEntriesFromDom();
-        const defaultItem = state.items[0];
-        state.parsedEntries.push({
-          uid: "row_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5),
-          detectedName: defaultItem ? defaultItem.name : "صنف جديد",
-          qty: 0,
-          matchedItemId: defaultItem ? defaultItem.id : "",
-          createNewIfUnmatched: !defaultItem
+      if (target.closest("#addNameQtyBtn")) {
+        syncExtractedPairsFromDom();
+        state.extractedPairs.push({
+          uid: "pair_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5),
+          name: "",
+          qty: 0
         });
-        renderParsedEntries();
+        renderExtractedPairs();
         return;
       }
 
-      const removeRowBtn = target.closest("[data-remove-parsed-uid]");
-      if (removeRowBtn) {
-        syncParsedEntriesFromDom();
-        const uid = removeRowBtn.getAttribute("data-remove-parsed-uid");
-        state.parsedEntries = state.parsedEntries.filter(r => r.uid !== uid);
-        renderParsedEntries();
-        return;
-      }
-
-      if (target.closest("#reparseTextBtn")) {
-        const rawText = document.getElementById("ocrRawText")?.value || "";
-        state.parsedEntries = parseSheetLinesIntoEntries(rawText);
-        renderParsedEntries();
-        showToast("تم إعادة ترتيب السطور");
+      const removePairBtn = target.closest("[data-remove-pair-uid]");
+      if (removePairBtn) {
+        syncExtractedPairsFromDom();
+        const uid = removePairBtn.getAttribute("data-remove-pair-uid");
+        state.extractedPairs = state.extractedPairs.filter(p => p.uid !== uid);
+        if (state.extractedPairs.length === 0) {
+          state.extractedPairs = [{ uid: "pair_" + Date.now(), name: "", qty: 0 }];
+        }
+        renderExtractedPairs();
         return;
       }
 
@@ -1155,43 +1048,42 @@
         showToast(editId ? "تم تحديث الصنف" : "تم إضافة الصنف");
       } else if (form.id === "scanConfirmForm") {
         e.preventDefault();
-        syncParsedEntriesFromDom();
+        syncExtractedPairsFromDom();
 
         const mode = document.getElementById("scanUpdateMode").value;
-        const rawText = document.getElementById("ocrRawText").value.trim();
+        const modeLabel = mode === "set_sold"
+          ? "تحديث المباع"
+          : mode === "add_sold"
+            ? "إضافة مباع"
+            : "تعيين المتبقي";
 
-        let modeLabel = "تحديث المباع";
-        if (mode === "set_sold") modeLabel = "تحديث إجمالي المباع";
-        else if (mode === "add_sold") modeLabel = "إضافة مبيعات";
-        else if (mode === "set_remaining") modeLabel = "تعيين المتبقي الفعلي";
-
-        const validRows = state.parsedEntries.filter(r => (r.detectedName || r.matchedItemId));
-        if (validRows.length === 0) {
-          showToast("أضف سطر صنف واحد على الأقل");
+        const validPairs = state.extractedPairs.filter(p => p.name.trim().length > 0);
+        if (validPairs.length === 0) {
+          showToast("اكتب اسم صنف واحد على الأقل");
           return;
         }
 
-        let updatedCount = 0;
-        for (const row of validRows) {
-          let targetItem = state.items.find(x => String(x.id) === String(row.matchedItemId));
-          const qty = parseQty(row.qty, 0);
+        let countSaved = 0;
+        for (const pair of validPairs) {
+          const cleanName = pair.name.trim();
+          const qty = parseQty(pair.qty, 0);
+          let targetItem = matchExistingItemByName(cleanName);
 
           if (!targetItem) {
             const newId = "item_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
-            const nameToUse = row.detectedName || "صنف جديد";
             targetItem = computeItem({
               id: newId,
-              name: nameToUse,
+              name: cleanName,
               category: "عام",
               opening_qty: mode === "set_remaining" ? qty : Math.max(qty, 1000),
               sold_qty: mode === "set_remaining" ? 0 : qty,
               last_updated: new Date().toISOString()
             });
             await persistItemToCloud(targetItem);
-            updatedCount++;
+            countSaved++;
           } else {
-            let newSold = targetItem.sold_qty;
             let newOpening = targetItem.opening_qty;
+            let newSold = targetItem.sold_qty;
 
             if (mode === "set_sold") {
               newSold = qty;
@@ -1208,7 +1100,7 @@
               sold_qty: newSold,
               last_updated: new Date().toISOString()
             });
-            updatedCount++;
+            countSaved++;
           }
 
           await persistScanRecord({
@@ -1217,13 +1109,12 @@
             itemName: targetItem.name,
             modeLabel,
             qty,
-            rawText,
             createdAt: new Date().toISOString()
           });
         }
 
         closeModal("scanModal");
-        showToast(`تم ترتيب وتحديث ${updatedCount} صنف`);
+        showToast(`تم حفظ ${countSaved} صنف`);
       }
     });
 
